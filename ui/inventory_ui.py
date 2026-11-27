@@ -346,7 +346,13 @@ class InventoryMenu:
             self.engine._show_message("Нельзя экипировать отсюда")
 
     def _on_drop(self):
-        """Delete: выбросить выбранный предмет под ноги."""
+        """
+        Delete: выбросить выбранный предмет под ноги.
+        После успешного выброса окно автоматически переходит в режим
+        exchange с дропом под ногами, фокус — на только что выброшенном
+        предмете. Механика (создание дропа, снятие с Paper Doll) — в
+        InventorySystem.
+        """
         player = self.engine.game_state.player
         system = self.engine.inventory_system
 
@@ -354,6 +360,7 @@ class InventoryMenu:
             self.engine._show_message("Нельзя выбросить отсюда")
             return
 
+        # Определяем предмет
         if self.active_block == "paper_doll":
             slot_id = PAPERDOLL_SLOTS[self.paper_doll_selected][0]
             try:
@@ -372,10 +379,21 @@ class InventoryMenu:
                 return
             item = items[idx]
 
-        ok, msg = system.drop_item(item, player)
+        ok, msg, drop = system.drop_item(item, player)
         self.engine._show_message(msg)
-        if ok:
+
+        if not ok or drop is None:
             self._clamp_active_index()
+            return
+
+        # Авто-переход в exchange с дропом под ногами.
+        # open() сам выставит mode="exchange", active_block="source",
+        # source_selected=0. Нам остаётся перевести фокус на последний
+        # предмет (только что выброшенный).
+        self.open(drop, "drop")
+        drop_items = drop.get_items()
+        if drop_items:
+            self.source_selected = len(drop_items) - 1
 
     # =========================================================================
     # ОТРИСОВКА
@@ -412,14 +430,11 @@ class InventoryMenu:
         content_width = box_width - 2 * padding
         content_height = box_height - 2 * padding - 40
 
-        if self.mode == "exchange":
-            w1 = int(content_width * 0.22)
-            w2 = int(content_width * 0.35)
-            w3 = content_width - w1 - w2 - 20
-        else:
-            w1 = int(content_width * 0.28)
-            w2 = content_width - w1 - 10
-            w3 = 0
+        # Единые пропорции для обоих режимов: правый блок всегда есть,
+        # окно не «прыгает» при открытии из контейнера/дропа.
+        w1 = int(content_width * 0.22)
+        w2 = int(content_width * 0.35)
+        w3 = content_width - w1 - w2 - 20   # 20 на 2 разделителя
 
         gap = 10
         h = content_height
@@ -430,9 +445,7 @@ class InventoryMenu:
 
         self._render_paper_doll(screen, x1, y, w1, h)
         self._render_inventory_block(screen, x2, y, w2, h)
-        if self.mode == "exchange":
-            self._render_source_block(screen, x3, y, w3, h)
-
+        self._render_source_block(screen, x3, y, w3, h)   # всегда
         self._render_hints(screen, box_x, box_y + box_height - 35, box_width)
 
     def _render_paper_doll(self, screen, x, y, w, h):
@@ -559,7 +572,13 @@ class InventoryMenu:
                 screen.blit(weight_surf, (x + w - weight_surf.get_width() - 8, row_y + 1))
 
     def _render_source_block(self, screen, x, y, w, h):
-        is_active = (self.active_block == "source")
+        """
+        Правый блок. В режиме 'inventory' — пустой прямоугольник без
+        заголовка (просто место под обмен). В режиме 'exchange' —
+        заголовок (имя контейнера / 'Куча на земле') и список предметов.
+        """
+        has_source = (self.mode == "exchange" and self.source is not None)
+        is_active = has_source and (self.active_block == "source")
 
         rect = pygame.Rect(x, y, w, h)
         border_color = YELLOW if is_active else (80, 80, 80)
@@ -567,11 +586,21 @@ class InventoryMenu:
         pygame.draw.rect(screen, (30, 25, 20), rect)
         pygame.draw.rect(screen, border_color, rect, border_width)
 
-        title_text = self.source.name if self.source_type == "container" else "Куча на земле"
+        # --- Пустой режим: без заголовка, без подсказок ---
+        if not has_source:
+            return
+
+        # --- Заголовок ---
+        if self.source_type == "container":
+            title_text = getattr(self.source, "name", "Контейнер")
+        else:
+            title_text = "Куча на земле"
+
         screen.blit(self._get_font(20).render(title_text.upper(), True, YELLOW), (x + 10, y + 8))
         pygame.draw.line(screen, (80, 70, 50), (x + 10, y + 35), (x + w - 10, y + 35), 1)
 
-        items = self.source.get_items() if self.source else []
+        # --- Список предметов ---
+        items = self.source.get_items()
         item_font = self._get_font(18)
         row_height = 26
         max_visible = (h - 50) // row_height
@@ -579,33 +608,34 @@ class InventoryMenu:
 
         if not items:
             screen.blit(item_font.render("(пусто)", True, (120, 120, 120)), (x + 15, list_y))
-        else:
-            for i, item in enumerate(items):
-                if i >= max_visible:
-                    screen.blit(
-                        item_font.render(f"... ещё {len(items) - max_visible}", True, (150, 150, 150)),
-                        (x + 15, list_y + max_visible * row_height)
-                    )
-                    break
+            return
 
-                row_y = list_y + i * row_height
-                is_selected = (is_active and i == self.source_selected)
+        for i, item in enumerate(items):
+            if i >= max_visible:
+                screen.blit(
+                    item_font.render(f"... ещё {len(items) - max_visible}", True, (150, 150, 150)),
+                    (x + 15, list_y + max_visible * row_height)
+                )
+                break
 
-                if is_selected:
-                    pygame.draw.rect(screen, (60, 50, 20),
-                                     pygame.Rect(x + 3, row_y - 1, w - 6, row_height - 2))
+            row_y = list_y + i * row_height
+            is_selected = (is_active and i == self.source_selected)
 
-                marker = "▶ " if is_selected else "   "
-                color = self._get_item_color(item)
-                text = f"{marker}{item.name}"
-                if item.quantity > 1:
-                    text += f" (x{item.quantity})"
+            if is_selected:
+                pygame.draw.rect(screen, (60, 50, 20),
+                                 pygame.Rect(x + 3, row_y - 1, w - 6, row_height - 2))
 
-                screen.blit(item_font.render(text, True, color), (x + 10, row_y + 2))
+            marker = "▶ " if is_selected else "   "
+            color = self._get_item_color(item)
+            text = f"{marker}{item.name}"
+            if item.quantity > 1:
+                text += f" (x{item.quantity})"
 
-                weight_text = f"{item.weight * item.quantity:.1f} кг"
-                weight_surf = item_font.render(weight_text, True, (120, 115, 100))
-                screen.blit(weight_surf, (x + w - weight_surf.get_width() - 10, row_y + 2))
+            screen.blit(item_font.render(text, True, color), (x + 10, row_y + 2))
+
+            weight_text = f"{item.weight * item.quantity:.1f} кг"
+            weight_surf = item_font.render(weight_text, True, (120, 115, 100))
+            screen.blit(weight_surf, (x + w - weight_surf.get_width() - 10, row_y + 2))
 
     def _render_hints(self, screen, x, y, w):
         hint_text = "   |   ".join([

@@ -58,36 +58,60 @@ class InventorySystem:
     # -------------------------------------------------------------------------
 
     def transfer_to_source(self, item: Item, source, source_type: str, actor) -> tuple[bool, str]:
+        """
+        Перекладывает предмет из инвентаря в контейнер/дроп.
+        Квестовые предметы НЕЛЬЗЯ выносить из инвентаря никуда
+        (ни под ноги, ни в контейнер, ни в дроп) — чтобы сюжетный
+        предмет нельзя было потерять.
+        """
         inv = self._inv()
+
+        # Защита от выноса квестовых предметов наружу (симметрично drop_item)
+        if item.category == ItemCategory.QUEST:
+            log.info(f"ИНВЕНТАРЬ: отказ в переносе квестового {item.name} в {source_type}")
+            return False, "Этот предмет слишком важен, чтобы оставлять его здесь"
+
         removed = inv.remove_item(item)
         if not removed:
             return False, "Предмет не найден в инвентаре"
         source.add_item(item)
         return True, f"Положено: {item.name}"
-
+    
     # -------------------------------------------------------------------------
-    # ВЫБРОСИТЬ
+    # ДРОП
     # -------------------------------------------------------------------------
-
-    def drop_item(self, item: Item, actor) -> tuple[bool, str]:
+    def drop_item(self, item: Item, actor) -> tuple[bool, str, object | None]:
+        """
+        Выбрасывает предмет под ноги игрока.
+        Возвращает (ok, message, drop):
+            drop — дроп, в который положен предмет (для авто-перехода UI
+                   в режим exchange), либо None при отказе.
+        Квестовые предметы не выбрасываются.
+        """
         inv = self._inv()
+
         if item.category == ItemCategory.QUEST:
             log.info(f"ИНВЕНТАРЬ: отказ в выбросе квестового {item.name}")
-            return False, "Этот предмет слишком важен"
+            return False, "Этот предмет слишком важен", None
 
+        # Если экипирован — снять
         for slot, eq in list(inv.equipped.items()):
             if eq is item:
                 inv.unequip(slot)
                 break
 
         if item not in inv.items:
-            return False, "Предмет не найден"
+            return False, "Предмет не найден", None
         inv.remove_item(item)
 
+        # add_or_update_drop либо дополнит существующий дроп на клетке,
+        # либо создаст новый — вернёт он нам сам объект через поиск.
         self.engine.current_map.add_or_update_drop(actor.x, actor.y, item)
-        log.info(f"ИНВЕНТАРЬ: выброшено {item.name} на ({actor.x},{actor.y})")
-        return True, f"Выброшено: {item.name}"
+        drop = self.engine.current_map.get_drop_at(actor.x, actor.y)
 
+        log.info(f"ИНВЕНТАРЬ: выброшено {item.name} на ({actor.x},{actor.y})")
+        return True, f"Выброшено: {item.name}", drop
+    
     # -------------------------------------------------------------------------
     # ЭКИПИРОВКА
     # -------------------------------------------------------------------------
