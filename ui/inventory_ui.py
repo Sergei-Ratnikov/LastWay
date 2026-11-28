@@ -502,11 +502,16 @@ class InventoryMenu:
 
         screen.blit(self._get_font(22).render("ИНВЕНТАРЬ", True, YELLOW), (x + 10, y + 8))
 
+        # Счётчик ячеек поклажи (визуальный индикатор)
+        inv = self.engine.game_state.inventory
+        burden_cells = sum(1 for it in inv.items if it.storage_type.value == "burden")
+        burden_label = f"ПОКЛАЖА ({burden_cells}/10)"
+
         section_height = (h - 40) // 3
         sections = [
             ("archive", "АРХИВ", self.archive_selected),
             ("casket", "ЛАРЕЦ", self.casket_selected),
-            ("burden", "ПОКЛАЖА", self.burden_selected),
+            ("burden", burden_label, self.burden_selected),
         ]
 
         for i, (block_id, label, sel_idx) in enumerate(sections):

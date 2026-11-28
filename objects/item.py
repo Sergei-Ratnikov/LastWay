@@ -109,8 +109,8 @@ class Item:
         self.cost = int(props.get("cost", 0))
 
         # Максимальный размер стака. 1 = предметы не стекутся (дефолт).
-        # Для стрел/зелий/ингредиентов в items.json можно указать, например, 20.
-        self.max_stack = max(1, int(props.get("max_stack", 1)))
+        # ОТМЕНЕНО
+        # self.max_stack = max(1, int(props.get("max_stack", 1)))
 
         # Требования для экипировки (опционально):
         # {"strength": 10, "class": ["Идальго"]}

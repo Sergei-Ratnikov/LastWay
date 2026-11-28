@@ -21,5 +21,83 @@
     "storage_type": "casket",
     "volume": 1,
     "weight": 0.5
+  },
+    "id_inv_clo_001_robe": {
+    "category": "clothing",
+    "name": "Ряса послушника",
+    "storage_type": "burden",
+    "weight": 1.5,
+    "volume": 2,
+    "cost": 5,
+    "durability": 100,
+    "equippable": true,
+    "slot": "clothing",
+    "gender_restrict": "any"
+  },
+  "id_inv_clo_002_robe": {
+    "category": "clothing",
+    "name": "Ряса инквизитора",
+    "storage_type": "burden",
+    "weight": 1.8,
+    "volume": 2,
+    "cost": 20,
+    "durability": 100,
+    "equippable": true,
+    "slot": "clothing",
+    "gender_restrict": "male"
+  },
+  "id_inv_wea_001_dagger": {
+    "category": "weapon",
+    "name": "Кинжал",
+    "storage_type": "burden",
+    "weight": 0.8,
+    "volume": 1,
+    "cost": 15,
+    "durability": 100,
+    "equippable": true,
+    "slot": "weapon"
+  },
+  "id_inv_wea_002_sword": {
+    "category": "weapon",
+    "name": "Шпага",
+    "storage_type": "burden",
+    "weight": 1.2,
+    "volume": 2,
+    "cost": 40,
+    "durability": 100,
+    "equippable": true,
+    "slot": "weapon"
+  },
+  "id_inv_con_001_potion": {
+    "category": "consumable",
+    "name": "Лечебная настойка",
+    "storage_type": "burden",
+    "weight": 0.2,
+    "volume": 1,
+    "cost": 10,
+    "durability": 100,
+    "equippable": false,
+    "effects": {"health": 20}
+  },
+  "id_inv_ing_001_herb": {
+    "category": "ingredient",
+    "name": "Пучок трав",
+    "storage_type": "burden",
+    "weight": 0.1,
+    "volume": 1,
+    "cost": 2,
+    "durability": 100,
+    "equippable": false
+  },
+  "id_inv_tool_001_lockpick": {
+    "category": "tool",
+    "name": "Отмычка",
+    "storage_type": "burden",
+    "weight": 0.1,
+    "volume": 1,
+    "cost": 8,
+    "durability": 100,
+    "equippable": true,
+    "slot": "tool"
   }
 }

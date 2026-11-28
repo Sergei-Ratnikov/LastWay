@@ -33,28 +33,28 @@ class Inventory:
         self.items.append(item)
         log.info(f"ИНВЕНТАРЬ: добавлен {item.name} (x{item.quantity})")
 
-    def try_stack(self, item: Item) -> int:
-        """
-        Пытается разложить item.quantity по существующим стакам того же id.
-        Возвращает ОСТАТОК, который не поместился в существующие стаки.
-        Сам item.quantity НЕ меняется (вызывает система).
-        """
-        if item.max_stack <= 1:
-            return item.quantity
+    # def try_stack(self, item: Item) -> int:
+    #     """
+    #     Пытается разложить item.quantity по существующим стакам того же id.
+    #     Возвращает ОСТАТОК, который не поместился в существующие стаки.
+    #     Сам item.quantity НЕ меняется (вызывает система).
+    #     """
+    #     if item.max_stack <= 1:
+    #         return item.quantity
 
-        remaining = item.quantity
-        for existing in self.items:
-            if existing.id != item.id:
-                continue
-            if existing.quantity >= existing.max_stack:
-                continue
-            space = existing.max_stack - existing.quantity
-            move = min(space, remaining)
-            existing.quantity += move
-            remaining -= move
-            if remaining == 0:
-                break
-        return remaining
+    #     remaining = item.quantity
+    #     for existing in self.items:
+    #         if existing.id != item.id:
+    #             continue
+    #         if existing.quantity >= existing.max_stack:
+    #             continue
+    #         space = existing.max_stack - existing.quantity
+    #         move = min(space, remaining)
+    #         existing.quantity += move
+    #         remaining -= move
+    #         if remaining == 0:
+    #             break
+    #     return remaining
 
     def remove_item(self, item: Item) -> Item | None:
         """Удаляет конкретный экземпляр из инвентаря."""

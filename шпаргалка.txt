@@ -1,5 +1,5 @@
 git add .
-git commit -m "перенос механик инвентаря в inventory_system"
+git commit -m "правка окна инвентаря"
 git push
 git push --force origin master - если есть расхождениЯ, но я уверен, что у меня последняя версия
 git clone https://

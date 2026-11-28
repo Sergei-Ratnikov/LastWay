@@ -1,13 +1,53 @@
 # systems/inventory_system.py
-# =============================================================================
-# СИСТЕМА ИНВЕНТАРЯ
-# Единая точка правил и действий: взять, выбросить, надеть, снять,
-# использовать, переложить в источник.
-# UI и GameEngine зовут только методы этого класса.
-# =============================================================================
+'''
+СИСТЕМА ИНВЕНТАРЯ
+Единая точка правил и действий: взять, выбросить, надеть, снять,
+использовать, переложить в источник. UI и GameEngine зовут только
+методы этого класса. Inventory — «склад фактов», без правил.
+
+ПРАВИЛА ХРАНЕНИЯ (зафиксированы):
+  АРХИВ (storage_type=archive): document, key.
+      - Безлимит. Не группируются: каждый экземпляр — отдельная запись.
+      - «Группируются между собой» = лежат в одной секции, не более.
+  ЛАРЕЦ (storage_type=casket): jewelry, valuable, quest.
+      - Безлимит. Не группируются.
+  ПОКЛАЖА (storage_type=burden): clothing, weapon, consumable,
+  ingredient, tool.
+      - Ровно 10 ячеек, жёстко. Каждое добавление проверяет свободные.
+      - clothing: суммарно (поклажа + Paper Doll) <= 2, не стакается.
+      - weapon:   суммарно (поклажа + Paper Doll) <= 2, не стакается.
+      - consumable, ingredient: стакаются по id, БЕЗ лимита на размер
+        стака. Один стак = одна ячейка (независимо от количества).
+      - tool: одна ячейка на предмет.
+      - Ячейка: не-стак = 1; стак = 1.
+      - Нет места -> отказ целиком, сообщение «Нет места».
+        Частичного взятия нет.
+'''
 
 from objects.item import Item, ItemCategory, PaperDollSlot, GenderRestriction
 from logger import log
+
+
+# Категории, которые лежат в поклаже (для удобства проверок)
+BURDEN_CATEGORIES = {
+    ItemCategory.CLOTHING,
+    ItemCategory.WEAPON,
+    ItemCategory.CONSUMABLE,
+    ItemCategory.INGREDIENT,
+    ItemCategory.TOOL,
+}
+
+# Категории, которые стакаются по id (один стак = одна ячейка)
+STACKABLE_CATEGORIES = {
+    ItemCategory.CONSUMABLE,
+    ItemCategory.INGREDIENT,
+}
+
+# Жёсткий лимит ячеек поклажи
+BURDEN_MAX_CELLS = 10
+
+# Лимит на clothing/weapon суммарно (поклажа + Paper Doll)
+GEAR_LIMIT = 2
 
 
 class InventorySystem:
@@ -26,25 +66,104 @@ class InventorySystem:
     def _actor(self):
         return self.engine.game_state.player
 
-    def _fits_weight(self, item: Item, quantity: int | None = None) -> bool:
-        qty = item.quantity if quantity is None else quantity
-        return self._inv().get_total_weight() + item.weight * qty <= self._inv().max_weight
+    def _count_by_category(self, category: ItemCategory) -> int:
+        """Считает предметы категории в инвентаре + экипировке."""
+        inv = self._inv()
+        n = sum(1 for it in inv.items if it.category == category)
+        n += sum(1 for it in inv.equipped.values() if it.category == category)
+        return n
+
+    def _burden_cells_used(self) -> int:
+        """
+        Сколько ячеек поклажи занято.
+        Стак (consumable/ingredient) = 1 ячейка, независимо от quantity.
+        Остальное = 1 ячейка на предмет.
+        """
+        inv = self._inv()
+        cells = 0
+        for it in inv.items:
+            if it.storage_type.value != "burden":
+                continue
+            cells += 1  # и стак, и одиночный предмет = 1 ячейка
+        return cells
+
+    # -------------------------------------------------------------------------
+    # ПРОВЕРКА «ПОМЕСТИТСЯ ЛИ» (единая точка)
+    # -------------------------------------------------------------------------
+
+    def can_pick_up(self, item: Item) -> tuple[bool, str]:
+        """
+        Можно ли положить item в инвентарь с учётом правил хранения.
+        Возвращает (ok, reason). reason — пустая строка при ok.
+        """
+        inv = self._inv()
+
+        # Архив и Ларец — безлимит
+        if item.storage_type.value in ("archive", "casket"):
+            return True, ""
+
+        # Поклажа
+        if item.category == ItemCategory.CLOTHING:
+            if self._count_by_category(ItemCategory.CLOTHING) >= GEAR_LIMIT:
+                return False, "Лимит одежды (2)"
+            if self._burden_cells_used() >= BURDEN_MAX_CELLS:
+                return False, "Нет места"
+            return True, ""
+
+        if item.category == ItemCategory.WEAPON:
+            if self._count_by_category(ItemCategory.WEAPON) >= GEAR_LIMIT:
+                return False, "Лимит оружия (2)"
+            if self._burden_cells_used() >= BURDEN_MAX_CELLS:
+                return False, "Нет места"
+            return True, ""
+
+        if item.category in STACKABLE_CATEGORIES:
+            # Если есть стак того же id — место не нужно (объединим)
+            for it in inv.items:
+                if it.id == item.id and it.storage_type.value == "burden":
+                    return True, ""
+            # Иначе нужна свободная ячейка
+            if self._burden_cells_used() >= BURDEN_MAX_CELLS:
+                return False, "Нет места"
+            return True, ""
+
+        # tool и прочее в поклаже — одна ячейка
+        if self._burden_cells_used() >= BURDEN_MAX_CELLS:
+            return False, "Нет места"
+        return True, ""
 
     # -------------------------------------------------------------------------
     # ВЗЯТЬ ИЗ ИСТОЧНИКА (контейнер / дроп)
     # -------------------------------------------------------------------------
 
     def pick_up_from_source(self, item: Item, source, source_type: str, actor) -> tuple[int, str]:
-        """Берёт предмет из контейнера/дропа целиком. Возвращает (сколько, сообщение)."""
+        """
+        Берёт предмет из контейнера/дропа целиком.
+        Стаки consumable/ingredient объединяются по id без лимита:
+        n в инвентаре + m в источнике -> n+m в инвентаре.
+        Возвращает (сколько взято, сообщение).
+        """
         inv = self._inv()
-        if not self._fits_weight(item):
-            return 0, f"{item.name} не влез (превышен вес)"
 
-        remaining = inv.try_stack(item)
-        if remaining > 0:
-            item.quantity = remaining
-            inv.add_item(item)
+        ok, reason = self.can_pick_up(item)
+        if not ok:
+            return 0, reason
 
+        # Стаки: ищем существующий стак того же id в поклаже
+        if item.category in STACKABLE_CATEGORIES:
+            for existing in inv.items:
+                if existing.id == item.id and existing.storage_type.value == "burden":
+                    existing.quantity += item.quantity
+                    if source_type == "container":
+                        source.remove_item(item)
+                    else:
+                        source.take_item(item)
+                    total = existing.quantity
+                    log.info(f"ИНВЕНТАРЬ: стак {item.name} -> {total} (из {source_type})")
+                    return item.quantity, f"Взято: {item.name} (x{item.quantity})"
+            # Нет стака — кладём как новый (это займёт одну ячейку, уже проверено)
+
+        inv.add_item(item)
         if source_type == "container":
             source.remove_item(item)
         else:
@@ -58,15 +177,9 @@ class InventorySystem:
     # -------------------------------------------------------------------------
 
     def transfer_to_source(self, item: Item, source, source_type: str, actor) -> tuple[bool, str]:
-        """
-        Перекладывает предмет из инвентаря в контейнер/дроп.
-        Квестовые предметы НЕЛЬЗЯ выносить из инвентаря никуда
-        (ни под ноги, ни в контейнер, ни в дроп) — чтобы сюжетный
-        предмет нельзя было потерять.
-        """
+        """Перекладывает предмет из инвентаря в контейнер/дроп. Квестовые — нельзя."""
         inv = self._inv()
 
-        # Защита от выноса квестовых предметов наружу (симметрично drop_item)
         if item.category == ItemCategory.QUEST:
             log.info(f"ИНВЕНТАРЬ: отказ в переносе квестового {item.name} в {source_type}")
             return False, "Этот предмет слишком важен, чтобы оставлять его здесь"
@@ -76,17 +189,16 @@ class InventorySystem:
             return False, "Предмет не найден в инвентаре"
         source.add_item(item)
         return True, f"Положено: {item.name}"
-    
+
     # -------------------------------------------------------------------------
-    # ДРОП
+    # ВЫБРОСИТЬ
     # -------------------------------------------------------------------------
+
     def drop_item(self, item: Item, actor) -> tuple[bool, str, object | None]:
         """
-        Выбрасывает предмет под ноги игрока.
-        Возвращает (ok, message, drop):
-            drop — дроп, в который положен предмет (для авто-перехода UI
-                   в режим exchange), либо None при отказе.
-        Квестовые предметы не выбрасываются.
+        Выбрасывает предмет под ноги. Возвращает (ok, msg, drop).
+        drop — дроп, в который положен предмет (для авто-перехода UI в exchange).
+        Квестовые не выбрасываются.
         """
         inv = self._inv()
 
@@ -94,7 +206,6 @@ class InventorySystem:
             log.info(f"ИНВЕНТАРЬ: отказ в выбросе квестового {item.name}")
             return False, "Этот предмет слишком важен", None
 
-        # Если экипирован — снять
         for slot, eq in list(inv.equipped.items()):
             if eq is item:
                 inv.unequip(slot)
@@ -104,19 +215,17 @@ class InventorySystem:
             return False, "Предмет не найден", None
         inv.remove_item(item)
 
-        # add_or_update_drop либо дополнит существующий дроп на клетке,
-        # либо создаст новый — вернёт он нам сам объект через поиск.
         self.engine.current_map.add_or_update_drop(actor.x, actor.y, item)
         drop = self.engine.current_map.get_drop_at(actor.x, actor.y)
-
         log.info(f"ИНВЕНТАРЬ: выброшено {item.name} на ({actor.x},{actor.y})")
         return True, f"Выброшено: {item.name}", drop
-    
+
     # -------------------------------------------------------------------------
     # ЭКИПИРОВКА
     # -------------------------------------------------------------------------
 
     def can_equip(self, item: Item, actor) -> tuple[bool, str]:
+        """Проверки перед надеванием: equippable, slot, пол, требования."""
         if not item.equippable:
             return False, "Этот предмет нельзя надеть"
         if getattr(item, 'slot', None) is None:
@@ -145,10 +254,22 @@ class InventorySystem:
         return False, "Не удалось надеть"
 
     def unequip_item(self, slot: PaperDollSlot, actor) -> tuple[bool, str]:
+        """
+        Снимает предмет в поклажу. Если поклажа заполнена (10 ячеек)
+        и снимаемый предмет — clothing/weapon/tool, нужна свободная ячейка.
+        Лимит 2 на clothing/weapon при снятии не нарушается: предмет
+        возвращается туда, откуда был взят.
+        """
         inv = self._inv()
         item = inv.get_equipped(slot)
         if item is None:
             return False, "Слот пуст"
+
+        # Снятие занимает ячейку поклажи (clothing/weapon/tool — не стаки)
+        if item.category in (ItemCategory.CLOTHING, ItemCategory.WEAPON, ItemCategory.TOOL):
+            if self._burden_cells_used() >= BURDEN_MAX_CELLS:
+                return False, "Нет места (поклажа заполнена)"
+
         inv.unequip(slot)
         return True, f"Снято: {item.name}"
 
@@ -157,6 +278,7 @@ class InventorySystem:
     # -------------------------------------------------------------------------
 
     def use_item(self, item: Item, actor) -> tuple[bool, str]:
+        """Диспетчеризация по категории. Документ — viewer, расходник — effects."""
         inv = self._inv()
 
         if item.category == ItemCategory.DOCUMENT:

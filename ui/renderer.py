@@ -120,7 +120,7 @@ class Renderer:
         self._render_player(screen)
         self._render_hud(screen)
         self._render_dialog(screen)
-        self._render_temp_message(screen)
+        # self._render_temp_message(screen)
         self._render_save_menu(screen)
         self._render_hints(screen)
 
@@ -414,7 +414,7 @@ class Renderer:
     # =========================================================================
     # ВРЕМЕННОЕ СООБЩЕНИЕ (всплывающие уведомления)
     # =========================================================================
-    def _render_temp_message(self, screen):
+    def render_temp_message(self, screen):
         if not self.engine.temp_message:
             return
         current_time = pygame.time.get_ticks()

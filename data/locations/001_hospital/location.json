@@ -31,7 +31,25 @@
     {"id": "ani_001_cat", "x": 7, "y": 8}
   ],
   "drops": [
-    {"id": "drop_001", "x": 10, "y": 10, "items": ["id_inv_doc_001_letter"]}
+    {"id": "drop_001", "x": 10, "y": 10, "items": ["id_inv_doc_001_letter"]},
+    {"id": "drop_test_gear", "x": 2, "y": 2, "items": [
+      "id_inv_clo_001_robe", "id_inv_clo_002_robe",
+      "id_inv_wea_001_dagger", "id_inv_wea_002_sword",
+      "id_inv_tool_001_lockpick"
+    ]},
+    {"id": "drop_test_stacks", "x": 3, "y": 2, "items": [
+      "id_inv_con_001_potion", "id_inv_con_001_potion",
+      "id_inv_con_001_potion", "id_inv_ing_001_herb",
+      "id_inv_ing_001_herb"
+    ]},
+    {"id": "drop_test_stacks2", "x": 3, "y": 3, "items": [
+      "id_inv_tool_001_lockpick", "id_inv_tool_001_lockpick",
+      "id_inv_tool_001_lockpick", "id_inv_tool_001_lockpick",
+      "id_inv_tool_001_lockpick", "id_inv_tool_001_lockpick"
+    ]},
+    {"id": "drop_test_stacks3", "x": 3, "y": 4, "items": [
+      "id_inv_clo_002_robe", "id_inv_wea_001_dagger"
+    ]}
   ],
   "hidden_containers": [],
   "exits": [

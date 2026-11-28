@@ -585,11 +585,10 @@ class GameEngine:
         """Отрисовка кадра."""
         self.screen.fill(BLACK)
         self.renderer.render(self.screen)
-        # FIX: Инвентарь (заменил LootMenu)
         self.inventory_menu.render(self.screen)
-        # Документы
         self.document_viewer.render(self.screen)
-
+        # Сообщения — поверх ВСЕХ панелей (инвентарь, документ).
+        self.renderer.render_temp_message(self.screen)
 
     def _show_message(self, text):
         self.temp_message = text
