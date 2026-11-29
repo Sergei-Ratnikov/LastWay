@@ -1,0 +1,108 @@
+{
+  "start": {
+    "text": "Стой, кто идет",
+    "entry_effects": [],
+    "choices": [
+      {
+        "text": "Это я, твой сменщик",
+        "next_node": "node_1",
+        "base_skill": "",
+        "base_attribute": "",
+        "base_difficulty": 1,
+        "conditions": [
+          {
+            "type": "has_item",
+            "item_id": "id_inv_wea_001_dagger",
+            "min_qty": 1
+          }
+        ],
+        "modifiers": [],
+        "effects": []
+      },
+      {
+        "text": "Я монах",
+        "next_node": "node_2",
+        "base_skill": "",
+        "base_attribute": "",
+        "base_difficulty": 0,
+        "conditions": [
+          {
+            "type": "has_item",
+            "item_id": "id_inv_clo_001_robe",
+            "min_qty": 1
+          }
+        ],
+        "modifiers": [],
+        "effects": []
+      },
+      {
+        "text": "Я заблудился",
+        "next_node": "node_3",
+        "base_skill": "",
+        "base_attribute": "",
+        "base_difficulty": 0,
+        "conditions": [],
+        "modifiers": [],
+        "effects": []
+      }
+    ]
+  },
+  "node_1": {
+    "text": "Наконец-то!",
+    "entry_effects": [],
+    "choices": [
+      {
+        "text": "Иди отдыхай",
+        "next_node": "close",
+        "base_skill": "",
+        "base_attribute": "",
+        "base_difficulty": 0,
+        "conditions": [],
+        "modifiers": [],
+        "effects": []
+      }
+    ]
+  },
+  "node_2": {
+    "text": "Ну проходи",
+    "entry_effects": [],
+    "choices": []
+  },
+  "node_3": {
+    "text": "Тебя надо проверить!",
+    "entry_effects": [],
+    "choices": [
+      {
+        "text": "Я ни в чем не виноват!",
+        "next_node": "close",
+        "base_skill": "",
+        "base_attribute": "",
+        "base_difficulty": 0,
+        "conditions": [],
+        "modifiers": [],
+        "effects": []
+      },
+      {
+        "text": "Тебе лечиться надо! Вот, держи",
+        "next_node": "node_4",
+        "base_skill": "",
+        "base_attribute": "",
+        "base_difficulty": 0,
+        "conditions": [
+          {
+            "type": "has_item",
+            "item_id": "id_inv_con_001_potion",
+            "min_qty": 1
+          }
+        ],
+        "modifiers": [],
+        "effects": []
+      }
+    ]
+  },
+  "node_4": {
+    "text": "И правда. Спасибо",
+    "entry_effects": [],
+    "choices": []
+  }
+}

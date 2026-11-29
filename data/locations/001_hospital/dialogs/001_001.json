@@ -1,24 +1,144 @@
 {
   "start": {
-    "text": "Гомес: Стой! Кто здесь?",
-    "options": [
-      {"text": "Я свой, пусти.", "next": "bluff", "effect": {"humanity": -5}},
-      {"text": "Угрожаю рыкнуть", "next": "intimidate", "effect": {"humanity": -10}},
-      {"text": "Извини, ошибся", "next": "end"}
+    "text": "Гомес: Стой! Кто здесь? А-а, это ты, сшитый. Чего надо?",
+    "entry_effects": [],
+    "choices": [
+      {
+        "text": "Я свой, пусти. (Блеф)",
+        "next": "bluff_result",
+        "base_skill": "charisma",
+        "base_attribute": "agility",
+        "base_difficulty": 8,
+        "conditions": [],
+        "modifiers": [
+          {"type": "reputation", "factor": 1},
+          {"type": "humanity", "threshold": 40, "bonus": 2}
+        ],
+        "effects": []
+      },
+      {
+        "text": "Угрожаю рыкнуть. (Запугивание)",
+        "next": "intimidate_result",
+        "base_skill": "intimidation",
+        "base_attribute": "strength",
+        "base_difficulty": 10,
+        "conditions": [
+          {"type": "has_skill", "skill": "intimidation", "min_level": 1}
+        ],
+        "modifiers": [
+          {"type": "humanity", "threshold": 30, "bonus": 3}
+        ],
+        "effects": []
+      },
+      {
+        "text": "Показываю ботинок Майкла.",
+        "next": "boot_reaction",
+        "base_skill": "",
+        "base_attribute": "",
+        "base_difficulty": 0,
+        "conditions": [
+          {"type": "has_item", "item_id": "id_inv_que_002_boot", "min_qty": 1}
+        ],
+        "modifiers": [],
+        "effects": []
+      },
+      {
+        "text": "Мне нужно пройти. Я от инквизиции.",
+        "next": "inquisition_result",
+        "base_skill": "persuasion",
+        "base_attribute": "charisma",
+        "base_difficulty": 6,
+        "conditions": [
+          {"type": "player_class", "value": "Идальго"}
+        ],
+        "modifiers": [
+          {"type": "flat", "value": 2},
+          {"type": "skill", "skill": "persuasion", "factor": 1}
+        ],
+        "effects": []
+      },
+      {
+        "text": "Извини, ошибся. (Уйти)",
+        "next": "close",
+        "base_skill": "",
+        "base_attribute": "",
+        "base_difficulty": 0,
+        "conditions": [],
+        "modifiers": [],
+        "effects": []
+      }
     ]
   },
-  "bluff": {
-    "text": "Гомес: Ну смотри, проходи.",
-    "effect": {"guard_encountered": true},
-    "next": "close"
+
+  "bluff_result": {
+    "text": "Гомес щурится, но отступает: «Ну смотри, проходи».",
+    "entry_effects": [
+      {"type": "set_flag", "key": "guard_encountered", "value": true},
+      {"type": "add_npc_memory", "npc_id": "id_act_npc_001_guard", "tag": "Bluffed"},
+      {"type": "add_reputation", "npc_id": "id_act_npc_001_guard", "value": 2}
+    ],
+    "choices": [
+      {
+        "text": "Спасибо. (Уйти)",
+        "next": "close",
+        "conditions": [],
+        "modifiers": [],
+        "effects": []
+      }
+    ]
   },
-  "intimidate": {
-    "text": "Гомес: А-а-а, монстр!!! (убегает)",
-    "effect": {"guard_encountered": true},
-    "next": "close"
+
+  "intimidate_result": {
+    "text": "Гомес бледнеет: «А-а-а, монстр!!!» — и убегает.",
+    "entry_effects": [
+      {"type": "set_flag", "key": "guard_encountered", "value": true},
+      {"type": "add_npc_memory", "npc_id": "id_act_npc_001_guard", "tag": "Aggressive"},
+      {"type": "add_humanity", "value": -10},
+      {"type": "add_reputation", "npc_id": "id_act_npc_001_guard", "value": -20}
+    ],
+    "choices": [
+      {
+        "text": "Ну и ладно. (Уйти)",
+        "next": "close",
+        "conditions": [],
+        "modifiers": [],
+        "effects": []
+      }
+    ]
   },
-  "end": {
-    "text": "Гомес: Ладно, иди.",
-    "next": "close"
+
+  "boot_reaction": {
+    "text": "Гомес: «Это же ботинок Майкла... Где ты его взял?» Голос его дрожит.",
+    "entry_effects": [
+      {"type": "add_npc_memory", "npc_id": "id_act_npc_001_guard", "tag": "SawBoot"},
+      {"type": "add_reputation", "npc_id": "id_act_npc_001_guard", "value": 5}
+    ],
+    "choices": [
+      {
+        "text": "Нашёл в госпитале. (Уйти)",
+        "next": "close",
+        "conditions": [],
+        "modifiers": [],
+        "effects": []
+      }
+    ]
+  },
+
+  "inquisition_result": {
+    "text": "Гомес выпрямляется: «Прошу прощения, святой отец. Проходите».",
+    "entry_effects": [
+      {"type": "set_flag", "key": "guard_encountered", "value": true},
+      {"type": "add_npc_memory", "npc_id": "id_act_npc_001_guard", "tag": "Respected"},
+      {"type": "add_reputation", "npc_id": "id_act_npc_001_guard", "value": 10}
+    ],
+    "choices": [
+      {
+        "text": "Благодарю. (Уйти)",
+        "next": "close",
+        "conditions": [],
+        "modifiers": [],
+        "effects": []
+      }
+    ]
   }
 }

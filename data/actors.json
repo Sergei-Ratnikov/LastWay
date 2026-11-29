@@ -11,7 +11,7 @@
     }
   },
   "id_act_npc_001_guard": {
-    "dialog_id": "",
+    "dialog_id": "test",
     "gender": "male",
     "move_delay_ms": 500,
     "movement": "stationary",

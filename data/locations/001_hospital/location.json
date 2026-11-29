@@ -20,7 +20,7 @@
     [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
   ],
   "npcs": [
-     {"id": "id_act_npc_002_guard", "x": 3, "y": 8}
+     {"id": "id_act_npc_001_guard", "x": 3, "y": 8}
   ],
   "containers": [
     {"id": "id_con_001_table", "x": 8, "y": 3, "items": ["id_inv_que_002_boot"]}
@@ -41,14 +41,6 @@
       "id_inv_con_001_potion", "id_inv_con_001_potion",
       "id_inv_con_001_potion", "id_inv_ing_001_herb",
       "id_inv_ing_001_herb"
-    ]},
-    {"id": "drop_test_stacks2", "x": 3, "y": 3, "items": [
-      "id_inv_tool_001_lockpick", "id_inv_tool_001_lockpick",
-      "id_inv_tool_001_lockpick", "id_inv_tool_001_lockpick",
-      "id_inv_tool_001_lockpick", "id_inv_tool_001_lockpick"
-    ]},
-    {"id": "drop_test_stacks3", "x": 3, "y": 4, "items": [
-      "id_inv_clo_002_robe", "id_inv_wea_001_dagger"
     ]}
   ],
   "hidden_containers": [],

@@ -102,6 +102,9 @@ class GameEngine:
         # FIX (#13): индекс выбранного предмета больше не нужен здесь —
         # InventoryMenu хранит свои индексы. Поле удалено.
 
+        # Система диалогов
+        self.dialog_system = DialogSystem(self.game_state, dialogs_path, engine=self)
+
     # -------------------------------------------------------------------------
     # ОСНОВНОЙ ЦИКЛ
     # -------------------------------------------------------------------------
@@ -353,7 +356,7 @@ class GameEngine:
         # 1. NPC
         npc = self.current_map.get_npc_at(x, y)
         if npc:
-            self.dialog_system.load_dialog(npc.dialog_id)
+            self.dialog_system.load_dialog(npc.dialog_id, npc=npc)
             return
         
         # 2. Контейнер
@@ -503,7 +506,7 @@ class GameEngine:
             self.location_manager.get_location_path(target_location_id),
             "dialogs"
         )
-        self.dialog_system = DialogSystem(self.game_state, dialogs_path)
+        self.dialog_system = DialogSystem(self.game_state, dialogs_path, engine=self)
 
         # --- 3. ПРИМЕНЯЕМ СОХРАНЁННОЕ СОСТОЯНИЕ ---
         saved_state = self.location_manager.get_location_state(target_location_id)
