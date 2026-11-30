@@ -615,7 +615,6 @@ class GameEngine:
         self.pending_target_cell = None
         self.pending_npc_id = None
 
-
     # =============================================================================
     # ОТРИСОВКА
     # =============================================================================
@@ -623,28 +622,26 @@ class GameEngine:
         """Отрисовка кадра."""
         self.screen.fill(BLACK)
 
-        # 1. Карта рендерится целиком в Surface своего размера.
+        # 1. Карта в игровое поле
         map_w_px, map_h_px = self._map_pixel_size()
         map_surface = pygame.Surface((map_w_px, map_h_px))
         map_surface.fill(BLACK)
         self.renderer.render_map_to(map_surface)
-
-        # 2. Вырезаем окно размером с игровое поле и кладём в (0,0).
-        # camera_x/y может быть отрицательным (карта меньше поля — центрирование).
-        src_rect = pygame.Rect(
-            self.camera_x, self.camera_y, WIDTH, GAME_AREA_HEIGHT
-        )
+        src_rect = pygame.Rect(self.camera_x, self.camera_y, WIDTH, GAME_AREA_HEIGHT)
         self.screen.blit(map_surface, (0, 0), area=src_rect)
 
-        # 3. UI (HUD, диалог, меню сохранений) — поверх игрового поля.
+        # 2. Фон хотбара (до UI, чтобы HUD лёг поверх)
+        self._render_hotbar_background(self.screen)
+
+        # 3. UI (HUD внутри хотбара, диалог над хотбаром)
         self.renderer.render_ui(self.screen)
         self.inventory_menu.render(self.screen)
         self.document_viewer.render(self.screen)
         self.renderer.render_temp_message(self.screen)
 
-        # 4. Хотбар.
-        self._render_hotbar(self.screen)
-        
+        # 4. Рамка хотбара (поверх всего, кроме модальных окон)
+        self._render_hotbar_border(self.screen)
+
     def _render_hotbar(self, screen):
         """
         Нижняя панель (заглушка). Чёрный прямоугольник 1920×120
@@ -656,6 +653,16 @@ class GameEngine:
         # Фон — чёрный
         pygame.draw.rect(screen, BLACK, bar_rect)
         # Красная рамка 3 px
+        pygame.draw.rect(screen, HOTBAR_BORDER_COLOR, bar_rect, HOTBAR_BORDER)
+
+    def _render_hotbar_background(self, screen):
+        """Чёрный фон хотбара (нижние HOTBAR_HEIGHT px)."""
+        bar_rect = pygame.Rect(0, GAME_AREA_HEIGHT, WIDTH, HOTBAR_HEIGHT)
+        pygame.draw.rect(screen, BLACK, bar_rect)
+
+    def _render_hotbar_border(self, screen):
+        """Красная рамка 3 px вокруг хотбара."""
+        bar_rect = pygame.Rect(0, GAME_AREA_HEIGHT, WIDTH, HOTBAR_HEIGHT)
         pygame.draw.rect(screen, HOTBAR_BORDER_COLOR, bar_rect, HOTBAR_BORDER)
 
     def _show_message(self, text):

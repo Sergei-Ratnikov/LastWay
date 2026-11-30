@@ -356,27 +356,39 @@ class Renderer:
         dx, dy = game_state.player.get_facing_delta()
         self._draw_direction_line(screen, cx, cy, dx, dy, YELLOW, 20, 3)
 
+
     # =========================================================================
-    # HUD (ВЕРХНЯЯ ПАНЕЛЬ)
+    # HUD (ХОТБАР ВНИЗУ ЭКРАНА)
     # =========================================================================
     def _render_hud(self, screen):
+        """
+        HUD перенесён в хотбар (нижние HOTBAR_HEIGHT px).
+        Рисуем три колонки: Класс | Дни | Человечность.
+        Координаты — от GAME_AREA_HEIGHT (верх хотбара).
+        """
         game_state = self.engine.game_state
         font = self._get_font(24)
-        
+
+        # Верхняя граница хотбара
+        top = GAME_AREA_HEIGHT
+        # Отступ внутри хотбара
+        pad = 10
+
         info = font.render(
             f"Класс: {game_state.player.player_class}  |  "
             f"Дней: {game_state.days_left}  |  "
             f"Человечность: {game_state.humanity}",
             True, WHITE
         )
-        screen.blit(info, (10, 10))
-        
-        # Подсказка зависит от состояния диалога
+        screen.blit(info, (pad, top + pad))
+
+        # Подсказка ниже (внутри хотбара)
         if not game_state.dialog_active:
             help_text = font.render("E — открыть дверь / говорить с NPC", True, WHITE)
         else:
             help_text = font.render("E/ESC — закрыть диалог", True, WHITE)
-        screen.blit(help_text, (10, 40))
+        screen.blit(help_text, (pad, top + pad + 30))
+
 
     # =========================================================================
     # ДИАЛОГ
@@ -385,30 +397,39 @@ class Renderer:
         game_state = self.engine.game_state
         if not game_state.dialog_active:
             return
-            
+
         font = self._get_font(24)
-        panel_rect = pygame.Rect(50, HEIGHT - 210, WIDTH - 100, 160)
+
+        # Панель диалога: ширина WIDTH-100, высота 160, нижний край —
+        # на 20 px выше хотбара (GAME_AREA_HEIGHT).
+        panel_width = WIDTH - 100
+        panel_height = 160
+        panel_bottom_margin = 20
+        panel_y = GAME_AREA_HEIGHT - panel_height - panel_bottom_margin  # 780
+        panel_rect = pygame.Rect(50, panel_y, panel_width, panel_height)
         self._draw_panel_rect(screen, panel_rect, fill_alpha=220)
-        
-        # Текст диалога (многострочный, но с лимитом)
+
+        # Текст диалога — от верхнего края панели
+        text_y = panel_y + 10
         for i, line in enumerate(game_state.dialog_text.split('\n')):
             if i * 25 < 100:
                 screen.blit(
-                    font.render(line[:65], True, WHITE), 
-                    (55, HEIGHT - 200 + i * 25)
+                    font.render(line[:65], True, WHITE),
+                    (55, text_y + i * 25)
                 )
-                
-        # Варианты ответов
+
+        # Варианты ответов — ниже текста, внутри панели
+        options_y = panel_y + panel_height - 90
         for i, opt in enumerate(game_state.dialog_options):
             screen.blit(
                 font.render(f"{i+1}. {opt.get('text', '(продолжить)')}", True, GREEN),
-                (55, HEIGHT - 110 + i * 25)
+                (55, options_y + i * 25)
             )
-            
+
         # Подсказка, если вариантов нет
         if not game_state.dialog_options:
             hint = font.render("Нажми E или ESC, чтобы продолжить", True, (150, 150, 150))
-            screen.blit(hint, (55, HEIGHT - 85))
+            screen.blit(hint, (55, panel_y + panel_height - 40))
 
     # =========================================================================
     # ВРЕМЕННОЕ СООБЩЕНИЕ (всплывающие уведомления)
@@ -420,7 +441,8 @@ class Renderer:
         if current_time - self.engine.temp_message_timer < 2000:
             font = self._get_font(28)
             text_surf = font.render(self.engine.temp_message, True, WHITE)
-            text_rect = text_surf.get_rect(center=(WIDTH // 2, HEIGHT - 100))
+            # Над хотбаром, по центру игрового поля.
+            text_rect = text_surf.get_rect(center=(WIDTH // 2, GAME_AREA_HEIGHT - 60))
             bg_rect = text_rect.inflate(20, 10)
             pygame.draw.rect(screen, BLACK, bg_rect)
             pygame.draw.rect(screen, WHITE, bg_rect, 2)
@@ -477,10 +499,13 @@ class Renderer:
     # ПОДСКАЗКИ УПРАВЛЕНИЯ (внизу экрана)
     # =========================================================================
     def _render_hints(self, screen):
+        """Подсказки управления — в нижней части хотбара."""
         help_font = self._get_font(20)
         hint = help_font.render(
             "WASD/стрелки — движение | E — взаимодействие | I — инвентарь | "
             "F5 — сохранить | F9 — загрузить | ESC — меню",
             True, (180, 180, 180)
         )
-        screen.blit(hint, hint.get_rect(center=(WIDTH // 2, HEIGHT - 15)))
+        # Центр по горизонтали, по вертикали — чуть выше нижней рамки хотбара.
+        hint_y = HEIGHT - 20
+        screen.blit(hint, hint.get_rect(center=(WIDTH // 2, hint_y)))
