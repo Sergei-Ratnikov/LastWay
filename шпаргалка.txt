@@ -1,5 +1,5 @@
 git add .
-git commit -m "добавлена поддержка больших карт и промотка камеры"
+git commit -m "Правки отрисовки окна инвентаря"
 git push
 git push --force origin master - если есть расхождениЯ, но я уверен, что у меня последняя версия
 git clone https://

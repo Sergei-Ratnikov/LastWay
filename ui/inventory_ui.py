@@ -403,22 +403,22 @@ class InventoryMenu:
         if not self.is_active:
             return
 
-        if self.bg_image:
-            screen.blit(self.bg_image, (0, 0))
-            overlay = pygame.Surface((WIDTH, HEIGHT))
-            overlay.set_alpha(180)
-            overlay.fill(BLACK)
-            screen.blit(overlay, (0, 0))
-        else:
-            overlay = pygame.Surface((WIDTH, HEIGHT))
-            overlay.set_alpha(220)
-            overlay.fill((10, 8, 5))
-            screen.blit(overlay, (0, 0))
+        # Окно инвентаря живёт только в пределах игрового поля (над хотбаром).
+        # Хотбар (нижние HOTBAR_HEIGHT px) не перекрываем — он всегда виден.
+        from settings import GAME_AREA_HEIGHT, HOTBAR_HEIGHT
 
+        # Оверлей-затемнение — только на игровое поле, не на хотбар.
+        overlay = pygame.Surface((WIDTH, GAME_AREA_HEIGHT))
+        overlay.set_alpha(220)
+        overlay.fill((10, 8, 5))
+        screen.blit(overlay, (0, 0))
+
+        # Размеры окна инвентаря — от игрового поля, не от всего экрана.
         box_width = int(WIDTH * 0.9)
-        box_height = int(HEIGHT * 0.85)
+        box_height = int(GAME_AREA_HEIGHT * 0.90)
         box_x = (WIDTH - box_width) // 2
-        box_y = (HEIGHT - box_height) // 2
+        box_y = (GAME_AREA_HEIGHT - box_height) // 2
+
 
         box_rect = pygame.Rect(box_x, box_y, box_width, box_height)
         pygame.draw.rect(screen, (20, 15, 10), box_rect)
@@ -496,32 +496,51 @@ class InventoryMenu:
         screen.blit(self._get_font(16).render(weight_text, True, (180, 180, 180)), (x + 10, y + h - 25))
 
     def _render_inventory_block(self, screen, x, y, w, h):
+        """Центральный блок: Архив / Ларец / Поклажа в пропорции 30/30/40."""
         rect = pygame.Rect(x, y, w, h)
         pygame.draw.rect(screen, (30, 25, 20), rect)
         pygame.draw.rect(screen, (80, 70, 50), rect, 1)
 
         screen.blit(self._get_font(22).render("ИНВЕНТАРЬ", True, YELLOW), (x + 10, y + 8))
 
-        # Счётчик ячеек поклажи (визуальный индикатор)
+        # Счётчик ячеек поклажи
         inv = self.engine.game_state.inventory
-        burden_cells = sum(1 for it in inv.items if it.storage_type.value == "burden")
-        burden_label = f"ПОКЛАЖА ({burden_cells}/10)"
+        burden_items = inv.get_items_by_storage("burden")
+        burden_used = len(burden_items)
+        burden_label = f"ПОКЛАЖА ({burden_used}/10)"
 
-        section_height = (h - 40) // 3
-        sections = [
-            ("archive", "АРХИВ", self.archive_selected),
-            ("casket", "ЛАРЕЦ", self.casket_selected),
-            ("burden", burden_label, self.burden_selected),
-        ]
+        # Доступная высота под секции (минус заголовок "ИНВЕНТАРЬ")
+        avail_h = h - 40
+        pad = 5
+        # Пропорции: Архив 30%, Ларец 30%, Поклажа 40%.
+        h_archive = int((avail_h - 2 * pad) * 0.30)
+        h_casket = int((avail_h - 2 * pad) * 0.30)
+        h_burden = avail_h - 2 * pad - h_archive - h_casket
 
-        for i, (block_id, label, sel_idx) in enumerate(sections):
-            sec_y = y + 40 + i * section_height
-            self._render_storage_section(
-                screen, x + 5, sec_y, w - 10, section_height - 5,
-                block_id, label, sel_idx
-            )
+        y_archive = y + 40
+        y_casket = y_archive + h_archive + pad
+        y_burden = y_casket + h_casket + pad
 
-    def _render_storage_section(self, screen, x, y, w, h, block_id, label, sel_idx):
+        self._render_storage_section(
+            screen, x + 5, y_archive, w - 10, h_archive,
+            "archive", "АРХИВ", self.archive_selected, scrollable=True
+        )
+        self._render_storage_section(
+            screen, x + 5, y_casket, w - 10, h_casket,
+            "casket", "ЛАРЕЦ", self.casket_selected, scrollable=True
+        )
+        self._render_burden_section(
+            screen, x + 5, y_burden, w - 10, h_burden,
+            burden_label, self.burden_selected
+        )
+
+    def _render_storage_section(self, screen, x, y, w, h, block_id, label,
+                                sel_idx, scrollable=False):
+        """
+        Отрисовка одной секции (Архив / Ларец).
+        Если scrollable=True — список скроллится, у выбранного элемента
+        автоматически поддерживается видимость.
+        """
         is_active = (self.active_block == block_id)
 
         if is_active:
@@ -540,41 +559,67 @@ class InventoryMenu:
         label_color = YELLOW if is_active else (150, 140, 110)
         screen.blit(self._get_font(16).render(f"[{label}]", True, label_color), (x + 8, y + 4))
 
-        items = self.engine.game_state.inventory.get_items_by_storage(block_id)
+        inv = self.engine.game_state.inventory
+        items = inv.get_items_by_storage(block_id)
+
         item_font = self._get_font(16)
         row_height = 22
-        max_visible = (h - 30) // row_height
-        list_y = y + 26
+        list_top = y + 26
+        list_h = h - 30
+        max_visible = max(1, list_h // row_height)
+
+        # Ширина под текст: если нужна прокрутка — оставляем 12 px справа.
+        text_w = w - 25 - (12 if scrollable else 0)
 
         if not items:
-            screen.blit(item_font.render("(пусто)", True, (100, 95, 85)), (x + 15, list_y))
+            screen.blit(item_font.render("(пусто)", True, (100, 95, 85)), (x + 15, list_top))
+            return
+
+        # Диапазон видимых строк (для прокрутки).
+        if scrollable:
+            # Держим выбранный в поле зрения.
+            first = max(0, sel_idx - max_visible + 1)
+            # Не даём «уехать» за конец.
+            first = min(first, max(0, len(items) - max_visible))
         else:
-            for i, item in enumerate(items):
-                if i >= max_visible:
-                    screen.blit(
-                        item_font.render(f"... ещё {len(items) - max_visible}", True, (120, 115, 100)),
-                        (x + 15, list_y + max_visible * row_height)
-                    )
-                    break
+            first = 0
 
-                row_y = list_y + i * row_height
-                is_selected = (is_active and i == sel_idx)
+        visible = items[first:first + max_visible]
 
-                if is_selected:
-                    pygame.draw.rect(screen, (60, 50, 20),
-                                     pygame.Rect(x + 3, row_y - 1, w - 6, row_height - 2))
+        for i, item in enumerate(visible):
+            real_idx = first + i
+            row_y = list_top + i * row_height
+            is_selected = (is_active and real_idx == sel_idx)
 
-                marker = "▶ " if is_selected else "   "
-                color = self._get_item_color(item)
-                text = f"{marker}{item.name}"
-                if item.quantity > 1:
-                    text += f" (x{item.quantity})"
+            if is_selected:
+                pygame.draw.rect(screen, (60, 50, 20),
+                                 pygame.Rect(x + 3, row_y - 1, w - 6, row_height - 2))
 
-                screen.blit(item_font.render(text, True, color), (x + 10, row_y + 1))
+            marker = "▶ " if is_selected else "   "
+            color = self._get_item_color(item)
+            text = f"{marker}{item.name}"
+            if item.quantity > 1:
+                text += f" (x{item.quantity})"
 
-                weight_text = f"{item.weight * item.quantity:.1f}"
-                weight_surf = item_font.render(weight_text, True, (120, 115, 100))
-                screen.blit(weight_surf, (x + w - weight_surf.get_width() - 8, row_y + 1))
+            screen.blit(item_font.render(text, True, color), (x + 10, row_y + 1))
+
+            weight_text = f"{item.weight * item.quantity:.1f}"
+            weight_surf = item_font.render(weight_text, True, (120, 115, 100))
+            screen.blit(weight_surf, (x + w - weight_surf.get_width() - 8, row_y + 1))
+
+        # Полоса прокрутки (если нужно).
+        if scrollable and len(items) > max_visible:
+            scroll_x = x + w - 10
+            scroll_y = list_top
+            scroll_h = list_h
+            pygame.draw.rect(screen, (50, 45, 35),
+                             pygame.Rect(scroll_x, scroll_y, 8, scroll_h))
+            # Пропорциональный «ползунок».
+            thumb_h = max(12, int(scroll_h * max_visible / len(items)))
+            max_first = max(1, len(items) - max_visible)
+            thumb_y = scroll_y + int((scroll_h - thumb_h) * first / max_first)
+            pygame.draw.rect(screen, (150, 140, 110),
+                             pygame.Rect(scroll_x, thumb_y, 8, thumb_h))
 
     def _render_source_block(self, screen, x, y, w, h):
         """
@@ -649,3 +694,67 @@ class InventoryMenu:
         ])
         hint_surf = self._get_font(16).render(hint_text, True, (180, 170, 140))
         screen.blit(hint_surf, (x + (w - hint_surf.get_width()) // 2, y))
+
+    def _render_burden_section(self, screen, x, y, w, h, label, sel_idx):
+        """
+        Поклажа: ровно 10 фиксированных ячеек (BURDEN_MAX_CELLS).
+        Пустые ячейки видны как «(пусто)» с номером. Заполненные — с предметом.
+        Пользователь видит жёсткий лимит.
+        """
+        from systems.inventory_system import BURDEN_MAX_CELLS
+
+        is_active = (self.active_block == "burden")
+        if is_active:
+            bg_color = (40, 35, 25)
+            border_color = YELLOW
+            border_width = 2
+        else:
+            bg_color = (25, 22, 18)
+            border_color = (60, 55, 45)
+            border_width = 1
+
+        rect = pygame.Rect(x, y, w, h)
+        pygame.draw.rect(screen, bg_color, rect)
+        pygame.draw.rect(screen, border_color, rect, border_width)
+
+        label_color = YELLOW if is_active else (150, 140, 110)
+        screen.blit(self._get_font(16).render(f"[{label}]", True, label_color), (x + 8, y + 4))
+
+        inv = self.engine.game_state.inventory
+        items = inv.get_items_by_storage("burden")
+
+        item_font = self._get_font(16)
+        row_height = 22
+        list_top = y + 26
+        max_visible = max(1, (h - 30) // row_height)
+
+        # Рисуем ровно BURDEN_MAX_CELLS ячеек (или меньше, если окно не влезает).
+        cells_to_draw = min(BURDEN_MAX_CELLS, max_visible)
+
+        for cell_idx in range(cells_to_draw):
+            row_y = list_top + cell_idx * row_height
+            is_selected = (is_active and cell_idx == sel_idx)
+
+            if is_selected:
+                pygame.draw.rect(screen, (60, 50, 20),
+                                 pygame.Rect(x + 3, row_y - 1, w - 6, row_height - 2))
+
+            if cell_idx < len(items):
+                # Ячейка занята предметом.
+                item = items[cell_idx]
+                marker = "▶ " if is_selected else "   "
+                color = self._get_item_color(item)
+                text = f"{marker}{cell_idx + 1}. {item.name}"
+                if item.quantity > 1:
+                    text += f" (x{item.quantity})"
+
+                screen.blit(item_font.render(text, True, color), (x + 10, row_y + 1))
+
+                weight_text = f"{item.weight * item.quantity:.1f}"
+                weight_surf = item_font.render(weight_text, True, (120, 115, 100))
+                screen.blit(weight_surf, (x + w - weight_surf.get_width() - 8, row_y + 1))
+            else:
+                # Пустая ячейка: номер + «—».
+                marker = "▶ " if is_selected else "   "
+                text = f"{marker}{cell_idx + 1}. —"
+                screen.blit(item_font.render(text, True, (90, 85, 75)), (x + 10, row_y + 1))

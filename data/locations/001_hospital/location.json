@@ -45,6 +45,27 @@
       "id_inv_con_001_potion", "id_inv_con_001_potion",
       "id_inv_con_001_potion", "id_inv_ing_001_herb",
       "id_inv_ing_001_herb"
+    ]},
+    {"id": "drop_test_stacks2", "x": 4, "y": 2, "items": [
+      "id_inv_doc_001_letter",
+      "id_inv_doc_001_letter",
+      "id_inv_doc_001_letter",
+      "id_inv_doc_001_letter",
+      "id_inv_doc_001_letter",
+      "id_inv_doc_001_letter",
+      "id_inv_doc_001_letter",
+      "id_inv_doc_001_letter",
+      "id_inv_doc_001_letter",
+      "id_inv_doc_001_letter",
+      "id_inv_doc_001_letter",
+      "id_inv_doc_001_letter",
+      "id_inv_doc_001_letter",
+      "id_inv_doc_001_letter",
+      "id_inv_doc_001_letter",
+      "id_inv_doc_001_letter",
+      "id_inv_doc_001_letter",
+      "id_inv_doc_001_letter",
+      "id_inv_doc_001_letter"
     ]}
   ],
   "hidden_containers": [],
