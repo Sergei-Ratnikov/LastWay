@@ -53,30 +53,29 @@ class InputHandler:
         if game_state.dialog_active:
             return None
 
-        if event.button == 1:  # ЛКМ
+        if event.button == 1:
             mouse_x, mouse_y = pygame.mouse.get_pos()
 
-            # Клик по хотбару — игнорируем (позже хотбар получит свои кнопки).
-            from settings import GAME_AREA_HEIGHT
+            # Клик по хотбару — игнорируем.
+            from settings import GAME_AREA_HEIGHT, TILE_SIZE
             if mouse_y >= GAME_AREA_HEIGHT:
                 return None
 
-            # Пересчёт в координаты карты с учётом смещения (центрирование).
-            engine = getattr(self, 'engine', None)  # если нет — используем game_state
-            # InputHandler не знает про engine. Нужен доступ к offset.
-            # Проще: передать offset через game_state или через engine.
-            # Решение: GameEngine передаёт offset в InputHandler при создании,
-            # либо InputHandler получает engine. Ниже — вариант через game_state.
-            offset_x = getattr(game_state, 'map_offset_x', 0)
-            offset_y = getattr(game_state, 'map_offset_y', 0)
-            map_x = mouse_x - offset_x
-            map_y = mouse_y - offset_y
+            # Пересчёт в координаты карты через камеру.
+            map_x = mouse_x + game_state.camera_x
+            map_y = mouse_y + game_state.camera_y
 
             if map_x < 0 or map_y < 0:
-                return None  # клик в чёрное поле
+                return None  # клик в чёрное поле (карта меньше игрового поля)
 
             target_x = map_x // TILE_SIZE
             target_y = map_y // TILE_SIZE
+
+            # Проверка границ карты (за пределами — игнор).
+            if target_x < 0 or target_x >= current_map.width:
+                return None
+            if target_y < 0 or target_y >= current_map.height:
+                return None
 
             if (current_map.get_npc_at(target_x, target_y) is not None or
                 current_map.get_container_at(target_x, target_y) is not None or
@@ -87,4 +86,3 @@ class InputHandler:
         elif event.button == 3:
             return "context_menu"
         return None
-    

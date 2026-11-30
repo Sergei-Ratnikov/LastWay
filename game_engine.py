@@ -40,11 +40,6 @@ class GameEngine:
         self.location_manager = LocationManager()
         self.current_map = Map(location_id, self.game_state, self.location_manager)
 
-        # Смещение для «вписывания» карты в игровое поле (0..GAME_AREA_HEIGHT).
-        # Пока карта меньше игрового поля — центрируем, вокруг чёрные поля.
-        # Когда появится камера — это заменится на camera_x/camera_y.
-        self._update_map_offset()
-
         # Диалоги
         dialogs_path = os.path.join(
             self.location_manager.get_location_path(location_id),
@@ -110,18 +105,81 @@ class GameEngine:
         # Система диалогов
         self.dialog_system = DialogSystem(self.game_state, dialogs_path, engine=self)
 
-    def _update_map_offset(self):
+        # Камера: левый верхний угол видимой области карты (в пикселях).
+        # Инициализируем нулями; _clamp_camera выставит корректные границы.
+        self.camera_x = 0
+        self.camera_y = 0
+        self._clamp_camera()
+
+    # -------------------------------------------------------------------------
+    # КАМЕРА
+    # -------------------------------------------------------------------------
+
+    def _map_pixel_size(self) -> tuple[int, int]:
+        """Размер карты в пикселях."""
+        return (self.current_map.width * TILE_SIZE,
+                self.current_map.height * TILE_SIZE)
+
+    def _camera_bounds(self) -> tuple[int, int, int, int]:
         """
-        Пересчитывает смещение карты в игровом поле.
-        Вызывается при инициализации и при смене локации.
+        Допустимый диапазон camera_x/camera_y.
+        Возвращает (min_x, max_x, min_y, max_y).
+        Если карта меньше игрового поля — диапазон вырожденный (min=max),
+        и камера фиксируется так, чтобы карта была по центру (см. _clamp_camera).
         """
-        from settings import GAME_AREA_HEIGHT, TILE_SIZE
-        map_w_px = self.current_map.width * TILE_SIZE
-        map_h_px = self.current_map.height * TILE_SIZE
-        self.map_offset_x = max(0, (WIDTH - map_w_px) // 2)
-        self.map_offset_y = max(0, (GAME_AREA_HEIGHT - map_h_px) // 2)
-        self.game_state.map_offset_x = self.map_offset_x
-        self.game_state.map_offset_y = self.map_offset_y
+        map_w, map_h = self._map_pixel_size()
+        if map_w <= WIDTH:
+            # Карта уже по ширине — центрируем, камера стоит.
+            offset_x = -(WIDTH - map_w) // 2
+            min_x = max_x = offset_x
+        else:
+            min_x = 0
+            max_x = map_w - WIDTH
+
+        if map_h <= GAME_AREA_HEIGHT:
+            offset_y = -(GAME_AREA_HEIGHT - map_h) // 2
+            min_y = max_y = offset_y
+        else:
+            min_y = 0
+            max_y = map_h - GAME_AREA_HEIGHT
+
+        return min_x, max_x, min_y, max_y
+
+    def _clamp_camera(self):
+        """Ограничивает камеру допустимым диапазоном."""
+        min_x, max_x, min_y, max_y = self._camera_bounds()
+        self.camera_x = max(min_x, min(max_x, self.camera_x))
+        self.camera_y = max(min_y, min(max_y, self.camera_y))
+        # Публикуем в game_state для InputHandler.
+        self.game_state.camera_x = self.camera_x
+        self.game_state.camera_y = self.camera_y
+
+    def _update_camera(self):
+        """
+        Двигает камеру, если курсор у края игрового поля.
+        Вызывается каждый кадр из update().
+        """
+        mx, my = pygame.mouse.get_pos()
+
+        # Курсор вне игрового поля (например, над хотбаром) — не двигаем.
+        if my >= GAME_AREA_HEIGHT:
+            return
+
+        min_x, max_x, min_y, max_y = self._camera_bounds()
+
+        # Горизонталь
+        if mx < CAMERA_EDGE_MARGIN:
+            self.camera_x -= CAMERA_SPEED
+        elif mx > WIDTH - CAMERA_EDGE_MARGIN:
+            self.camera_x += CAMERA_SPEED
+
+        # Вертикаль
+        if my < CAMERA_EDGE_MARGIN:
+            self.camera_y -= CAMERA_SPEED
+        elif my > GAME_AREA_HEIGHT - CAMERA_EDGE_MARGIN:
+            self.camera_y += CAMERA_SPEED
+
+        self._clamp_camera()
 
     # -------------------------------------------------------------------------
     # ОСНОВНОЙ ЦИКЛ
@@ -374,12 +432,15 @@ class GameEngine:
     # ОБНОВЛЕНИЕ
     # -------------------------------------------------------------------------
 
-    def update(self, current_time: int):
-        if (self.game_state.dialog_active 
-                or self.save_menu_open 
+    def update(self, current_time):
+        if (self.game_state.dialog_active
+                or self.save_menu_open
                 or self.inventory_menu.is_active
                 or self.document_viewer.is_active):
             return
+
+        # Камера двигается, даже если игрок стоит.
+        self._update_camera()
 
         # Движение игрока
         self.movement_system.update_player_movement(current_time)
@@ -466,7 +527,11 @@ class GameEngine:
 
         # --- 2. ЗАГРУЖАЕМ НОВУЮ ЛОКАЦИЮ ---
         self.current_map = Map(target_location_id, self.game_state, self.location_manager)
-        self._update_map_offset()
+
+        # Сброс камеры к новой карте: центрируем на игроке (или (0,0)).
+        self._center_camera_on_player()
+        self._clamp_camera()
+        
         self.game_state.door_states = {}
         # FIX: обновляем ID локации в GameState
         self.game_state.location = target_location_id
@@ -556,31 +621,30 @@ class GameEngine:
     # =============================================================================
     def render(self):
         """Отрисовка кадра."""
-        # 1. Чёрный фон всего экрана.
         self.screen.fill(BLACK)
 
-        # 2. Карта рендерится в отдельную Surface размером с карту,
-        #    затем blit'ится в игровое поле по смещению (чёрные поля вокруг).
-        map_w_px = self.current_map.width * TILE_SIZE
-        map_h_px = self.current_map.height * TILE_SIZE
+        # 1. Карта рендерится целиком в Surface своего размера.
+        map_w_px, map_h_px = self._map_pixel_size()
         map_surface = pygame.Surface((map_w_px, map_h_px))
         map_surface.fill(BLACK)
-
-        # Весь текущий рендер карты идёт в map_surface.
         self.renderer.render_map_to(map_surface)
-        self.screen.blit(map_surface, (self.map_offset_x, self.map_offset_y))
 
-        # 3. UI поверх (HUD, диалог, инвентарь, документ) — рисуем как раньше,
-        #    в координатах всего экрана. Инвентарь/диалог — модальные, им
-        #    всё равно, где карта.
+        # 2. Вырезаем окно размером с игровое поле и кладём в (0,0).
+        # camera_x/y может быть отрицательным (карта меньше поля — центрирование).
+        src_rect = pygame.Rect(
+            self.camera_x, self.camera_y, WIDTH, GAME_AREA_HEIGHT
+        )
+        self.screen.blit(map_surface, (0, 0), area=src_rect)
+
+        # 3. UI (HUD, диалог, меню сохранений) — поверх игрового поля.
         self.renderer.render_ui(self.screen)
         self.inventory_menu.render(self.screen)
         self.document_viewer.render(self.screen)
         self.renderer.render_temp_message(self.screen)
 
-        # 4. Хотбар — снизу, поверх всего.
+        # 4. Хотбар.
         self._render_hotbar(self.screen)
-
+        
     def _render_hotbar(self, screen):
         """
         Нижняя панель (заглушка). Чёрный прямоугольник 1920×120
@@ -597,3 +661,10 @@ class GameEngine:
     def _show_message(self, text):
         self.temp_message = text
         self.temp_message_timer = pygame.time.get_ticks()
+
+    def _center_camera_on_player(self):
+        """Ставит камеру так, чтобы игрок был в центре игрового поля."""
+        px = self.game_state.player.x * TILE_SIZE + TILE_SIZE // 2
+        py = self.game_state.player.y * TILE_SIZE + TILE_SIZE // 2
+        self.camera_x = px - WIDTH // 2
+        self.camera_y = py - GAME_AREA_HEIGHT // 2
