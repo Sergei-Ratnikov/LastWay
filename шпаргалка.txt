@@ -1,5 +1,5 @@
 git add .
-git commit -m "правка системы инвентаря: стак предметов, лимит единиц инвентаря"
+git commit -m "Создана система диалогов"
 git push
 git push --force origin master - если есть расхождениЯ, но я уверен, что у меня последняя версия
 git clone https://

@@ -50,20 +50,41 @@ class InputHandler:
 
     def _handle_mouse(self, event, game_state, current_map):
         """Обработка мыши."""
-        # Во время диалога клики мышью по карте игнорируются
         if game_state.dialog_active:
             return None
 
         if event.button == 1:  # ЛКМ
             mouse_x, mouse_y = pygame.mouse.get_pos()
-            target_x = mouse_x // TILE_SIZE
-            target_y = mouse_y // TILE_SIZE
+
+            # Клик по хотбару — игнорируем (позже хотбар получит свои кнопки).
+            from settings import GAME_AREA_HEIGHT
+            if mouse_y >= GAME_AREA_HEIGHT:
+                return None
+
+            # Пересчёт в координаты карты с учётом смещения (центрирование).
+            engine = getattr(self, 'engine', None)  # если нет — используем game_state
+            # InputHandler не знает про engine. Нужен доступ к offset.
+            # Проще: передать offset через game_state или через engine.
+            # Решение: GameEngine передаёт offset в InputHandler при создании,
+            # либо InputHandler получает engine. Ниже — вариант через game_state.
+            offset_x = getattr(game_state, 'map_offset_x', 0)
+            offset_y = getattr(game_state, 'map_offset_y', 0)
+            map_x = mouse_x - offset_x
+            map_y = mouse_y - offset_y
+
+            if map_x < 0 or map_y < 0:
+                return None  # клик в чёрное поле
+
+            target_x = map_x // TILE_SIZE
+            target_y = map_y // TILE_SIZE
+
             if (current_map.get_npc_at(target_x, target_y) is not None or
                 current_map.get_container_at(target_x, target_y) is not None or
                 current_map.get_drop_at(target_x, target_y) is not None or
                 current_map.is_door(target_x, target_y)):
                 return ("interact", target_x, target_y)
             return ("move_to", target_x, target_y)
-        elif event.button == 3:  # ПКМ
+        elif event.button == 3:
             return "context_menu"
         return None
+    

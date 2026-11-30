@@ -86,8 +86,13 @@ class MainMenu:
         if os.path.exists(BG_IMAGE_PATH):
             try:
                 image = pygame.image.load(BG_IMAGE_PATH)
-                # Растягиваем на весь экран (пока без умного масштабирования)
-                return pygame.transform.scale(image, (WIDTH, HEIGHT))
+                # Вписываем с сохранением пропорций (letterbox): фон занимает
+                # максимальную площадь без искажений, вокруг — чёрные поля.
+                img_w, img_h = image.get_size()
+                scale = min(WIDTH / img_w, HEIGHT / img_h)
+                new_w = int(img_w * scale)
+                new_h = int(img_h * scale)
+                return pygame.transform.smoothscale(image, (new_w, new_h))
             except Exception as e:
                 print(f"MainMenu: не удалось загрузить фон {BG_IMAGE_PATH}: {e}")
         return None
@@ -223,7 +228,9 @@ class MainMenu:
         """Отрисовывает меню."""
         # --- 1. ФОН ---
         if self.bg_image:
-            self.screen.blit(self.bg_image, (0, 0))
+            bg_x = (WIDTH - self.bg_image.get_width()) // 2
+            bg_y = (HEIGHT - self.bg_image.get_height()) // 2
+            self.screen.blit(self.bg_image, (bg_x, bg_y))
         else:
             # Fallback: тёмный градиент (нет изображения)
             self.screen.fill((20, 15, 10))

@@ -27,8 +27,15 @@ def main():
     # --- 1. ИНИЦИАЛИЗИРУЕМ PYGAME ---
     pygame.init()
     from settings import WIDTH, HEIGHT
-    screen = pygame.display.set_mode((WIDTH, HEIGHT))
+    # Borderless windowed: окно без рамки, растянуто на весь экран.
+    # На Windows это окно поверх рабочего стола без декораций.
+    screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.NOFRAME)
     pygame.display.set_caption("The Last Way")
+
+    # Позиционируем окно в (0,0), чтобы заполнить экран.
+    # (Если монитор меньше 1920×1080 — окно будет больше экрана; при
+    # необходимости можно уменьшить WIDTH/HEIGHT в settings.py.)
+    os.environ['SDL_VIDEO_WINDOW_POS'] = "0,0"
     
     # --- 2. ПОКАЗЫВАЕМ ГЛАВНОЕ МЕНЮ ---
     from ui.main_menu_ui import MainMenu

@@ -106,24 +106,23 @@ class Renderer:
     # =========================================================================
     # ОСНОВНОЙ МЕТОД ОТРИСОВКИ
     # =========================================================================
-    def render(self, screen):
-        """
-        Главный метод. Отрисовывает всё в правильном порядке слоёв (z-order):
-        1. Карта (тайлы, выходы, контейнеры, дропы)
-        2. Точки интереса животных (под картой, чтобы не перекрывали стены)
-        3. Животные, NPC, Игрок
-        4. UI поверх всего (HUD, диалог, инвентарь, сообщения)
-        """
-        # Сначала — карта и всё, что на ней
-        self._render_map(screen)
-        # Затем — UI
-        self._render_player(screen)
+    def render_map_to(self, surface):
+        current_map = self.engine.current_map
+        self._render_tiles(surface, current_map)
+        self._render_exits(surface, current_map)
+        self._render_containers(surface, current_map)
+        self._render_drops(surface, current_map)
+        self._render_points_of_interest(surface, current_map)
+        self._render_animals(surface, current_map)
+        self._render_npcs(surface, current_map)
+        self._render_player(surface)          # игрок — часть карты
+
+    def render_ui(self, screen):
         self._render_hud(screen)
         self._render_dialog(screen)
-        # self._render_temp_message(screen)
         self._render_save_menu(screen)
         self._render_hints(screen)
-
+        
     # =========================================================================
     # ОТРИСОВКА КАРТЫ (перенесено из world/map.py)
     # =========================================================================

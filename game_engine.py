@@ -40,6 +40,11 @@ class GameEngine:
         self.location_manager = LocationManager()
         self.current_map = Map(location_id, self.game_state, self.location_manager)
 
+        # Смещение для «вписывания» карты в игровое поле (0..GAME_AREA_HEIGHT).
+        # Пока карта меньше игрового поля — центрируем, вокруг чёрные поля.
+        # Когда появится камера — это заменится на camera_x/camera_y.
+        self._update_map_offset()
+
         # Диалоги
         dialogs_path = os.path.join(
             self.location_manager.get_location_path(location_id),
@@ -104,6 +109,19 @@ class GameEngine:
 
         # Система диалогов
         self.dialog_system = DialogSystem(self.game_state, dialogs_path, engine=self)
+
+    def _update_map_offset(self):
+        """
+        Пересчитывает смещение карты в игровом поле.
+        Вызывается при инициализации и при смене локации.
+        """
+        from settings import GAME_AREA_HEIGHT, TILE_SIZE
+        map_w_px = self.current_map.width * TILE_SIZE
+        map_h_px = self.current_map.height * TILE_SIZE
+        self.map_offset_x = max(0, (WIDTH - map_w_px) // 2)
+        self.map_offset_y = max(0, (GAME_AREA_HEIGHT - map_h_px) // 2)
+        self.game_state.map_offset_x = self.map_offset_x
+        self.game_state.map_offset_y = self.map_offset_y
 
     # -------------------------------------------------------------------------
     # ОСНОВНОЙ ЦИКЛ
@@ -299,55 +317,6 @@ class GameEngine:
             return
         self._handle_interaction(nx, ny)
 
-    # def _drop_selected_item(self):
-    #     """
-    #     Выбрасывает выбранный предмет из инвентаря под ноги игрока.
-    #     Проверяет, не квестовый ли предмет (их нельзя выбрасывать).
-    #     """
-    #     items = self.game_state.inventory.get_items()
-        
-    #     # Проверяем, что инвентарь не пуст
-    #     if not items:
-    #         self._show_message("Инвентарь пуст")
-    #         return
-        
-    #     # Проверяем, что индекс валиден
-    #     if self.inventory_selected_index >= len(items):
-    #         return
-        
-    #     item = items[self.inventory_selected_index]
-        
-    #     # Проверка: квестовые предметы нельзя выбрасывать
-    #     from objects.item import ItemCategory
-    #     if item.category == ItemCategory.QUEST:
-    #         self._show_message("Этот предмет слишком важен, чтобы выбрасывать")
-    #         log.info(f"БРОСОК: попытка выбросить квестовый предмет {item.name} — отказано")
-    #         return
-        
-    #     # Удаляем из инвентаря
-    #     removed = self.game_state.inventory.remove_item(item)
-    #     if not removed:
-    #         log.warning(f"БРОСОК: не удалось удалить {item.name} из инвентаря")
-    #         return
-        
-    #     # Бросаем под ноги игрока
-    #     player_x = self.game_state.player.x
-    #     player_y = self.game_state.player.y
-    #     self.current_map.add_or_update_drop(player_x, player_y, item)
-        
-    #     log.info(f"БРОСОК: игрок выбросил {item.name} на ({player_x},{player_y})")
-    #     self._show_message(f"Выброшено: {item.name}")
-        
-    #     # Корректируем индекс, если список стал короче
-    #     items_after = self.game_state.inventory.get_items()
-    #     if not items_after:
-    #         self.inventory_selected_index = 0
-    #     else:
-    #         self.inventory_selected_index = max(
-    #             0, 
-    #             min(self.inventory_selected_index, len(items_after) - 1)
-    #         )
-
     def _handle_interaction(self, x, y):
         if not self._is_in_range(x, y):
             self._show_message("Слишком далеко")
@@ -453,7 +422,7 @@ class GameEngine:
                 "path": npc.path,
             })
 
-        # FIX (#14): сохраняем состояние животных при уходе из локации,
+        # сохраняем состояние животных при уходе из локации,
         # иначе при возврате они сбрасываются к дефолтам из actors.json.
         state_data["animals"] = []
         for animal in self.current_map.animals:
@@ -497,6 +466,7 @@ class GameEngine:
 
         # --- 2. ЗАГРУЖАЕМ НОВУЮ ЛОКАЦИЮ ---
         self.current_map = Map(target_location_id, self.game_state, self.location_manager)
+        self._update_map_offset()
         self.game_state.door_states = {}
         # FIX: обновляем ID локации в GameState
         self.game_state.location = target_location_id
@@ -586,12 +556,43 @@ class GameEngine:
     # =============================================================================
     def render(self):
         """Отрисовка кадра."""
+        # 1. Чёрный фон всего экрана.
         self.screen.fill(BLACK)
-        self.renderer.render(self.screen)
+
+        # 2. Карта рендерится в отдельную Surface размером с карту,
+        #    затем blit'ится в игровое поле по смещению (чёрные поля вокруг).
+        map_w_px = self.current_map.width * TILE_SIZE
+        map_h_px = self.current_map.height * TILE_SIZE
+        map_surface = pygame.Surface((map_w_px, map_h_px))
+        map_surface.fill(BLACK)
+
+        # Весь текущий рендер карты идёт в map_surface.
+        self.renderer.render_map_to(map_surface)
+        self.screen.blit(map_surface, (self.map_offset_x, self.map_offset_y))
+
+        # 3. UI поверх (HUD, диалог, инвентарь, документ) — рисуем как раньше,
+        #    в координатах всего экрана. Инвентарь/диалог — модальные, им
+        #    всё равно, где карта.
+        self.renderer.render_ui(self.screen)
         self.inventory_menu.render(self.screen)
         self.document_viewer.render(self.screen)
-        # Сообщения — поверх ВСЕХ панелей (инвентарь, документ).
         self.renderer.render_temp_message(self.screen)
+
+        # 4. Хотбар — снизу, поверх всего.
+        self._render_hotbar(self.screen)
+
+    def _render_hotbar(self, screen):
+        """
+        Нижняя панель (заглушка). Чёрный прямоугольник 1920×120
+        с красной рамкой 3 px.
+        """
+        from settings import (GAME_AREA_HEIGHT, HOTBAR_HEIGHT,
+                              HOTBAR_BORDER, HOTBAR_BORDER_COLOR)
+        bar_rect = pygame.Rect(0, GAME_AREA_HEIGHT, WIDTH, HOTBAR_HEIGHT)
+        # Фон — чёрный
+        pygame.draw.rect(screen, BLACK, bar_rect)
+        # Красная рамка 3 px
+        pygame.draw.rect(screen, HOTBAR_BORDER_COLOR, bar_rect, HOTBAR_BORDER)
 
     def _show_message(self, text):
         self.temp_message = text
