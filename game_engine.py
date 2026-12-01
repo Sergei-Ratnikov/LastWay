@@ -40,13 +40,6 @@ class GameEngine:
         self.location_manager = LocationManager()
         self.current_map = Map(location_id, self.game_state, self.location_manager)
 
-        # Диалоги
-        dialogs_path = os.path.join(
-            self.location_manager.get_location_path(location_id),
-            "dialogs"
-        )
-        self.dialog_system = DialogSystem(self.game_state, dialogs_path)
-
         # Позиция игрока — через атрибуты объекта Player
         player_x, player_y = self.current_map.player_start
         self.game_state.player.x = player_x
@@ -60,14 +53,11 @@ class GameEngine:
         self.player_target = None
         self.stuck_counter = 0
         self.last_move_time = 0
-        # FIX: убран self.facing_direction — теперь единственный источник
-        # направления — player.facing (строка, см. entities/actor.py).
 
         # Состояние игры
         self.running = True
         self.exit_code = None
 
-        
         # Ввод
         self.input_handler = InputHandler()
 
@@ -99,10 +89,11 @@ class GameEngine:
         from ui.document_viewer_ui import DocumentViewer
         self.document_viewer = DocumentViewer()
         
-        # FIX (#13): индекс выбранного предмета больше не нужен здесь —
-        # InventoryMenu хранит свои индексы. Поле удалено.
-
         # Система диалогов
+        dialogs_path = os.path.join(
+            self.location_manager.get_location_path(location_id),
+            "dialogs"
+        )
         self.dialog_system = DialogSystem(self.game_state, dialogs_path, engine=self)
 
         # Камера: левый верхний угол видимой области карты (в пикселях).
@@ -641,19 +632,6 @@ class GameEngine:
 
         # 4. Рамка хотбара (поверх всего, кроме модальных окон)
         self._render_hotbar_border(self.screen)
-
-    def _render_hotbar(self, screen):
-        """
-        Нижняя панель (заглушка). Чёрный прямоугольник 1920×120
-        с красной рамкой 3 px.
-        """
-        from settings import (GAME_AREA_HEIGHT, HOTBAR_HEIGHT,
-                              HOTBAR_BORDER, HOTBAR_BORDER_COLOR)
-        bar_rect = pygame.Rect(0, GAME_AREA_HEIGHT, WIDTH, HOTBAR_HEIGHT)
-        # Фон — чёрный
-        pygame.draw.rect(screen, BLACK, bar_rect)
-        # Красная рамка 3 px
-        pygame.draw.rect(screen, HOTBAR_BORDER_COLOR, bar_rect, HOTBAR_BORDER)
 
     def _render_hotbar_background(self, screen):
         """Чёрный фон хотбара (нижние HOTBAR_HEIGHT px)."""

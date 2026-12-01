@@ -67,7 +67,11 @@ class MainMenu:
         
         # Список сохранений (заполняется при входе в режим load)
         self.save_names = []
-    
+
+        # Прямоугольники пунктов меню (для обработки мыши).
+        # Заполняется в _render, используется в _handle_mouse.
+        # Формат: [(rect, item_index), ...]
+        self._button_rects = []
     # =========================================================================
     # ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ
     # =========================================================================
@@ -120,34 +124,32 @@ class MainMenu:
     # =========================================================================
     # ГЛАВНЫЙ ЦИКЛ МЕНЮ
     # =========================================================================
-    
     def run(self):
-        """
-        Запускает цикл главного меню.
-        
-        Возвращает:
-            - "new_game" — начать новую игру
-            - ("load_game", save_name) — загрузить сохранение
-            - "exit" — выйти из игры
-        """
         running = True
         while running:
             self.clock.tick(60)
-            
-            # --- ОБРАБОТКА СОБЫТИЙ ---
+
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     return "exit"
-                
+
                 if event.type == pygame.KEYDOWN:
                     result = self._handle_key(event.key)
                     if result is not None:
                         return result
-            
-            # --- ОТРИСОВКА ---
+
+                # --- МЫШЬ ---
+                if event.type == pygame.MOUSEMOTION:
+                    self._handle_mouse_motion(event.pos)
+
+                if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                    result = self._handle_mouse_click(event.pos)
+                    if result is not None:
+                        return result
+
             self._render()
             pygame.display.flip()
-    
+
     # =========================================================================
     # ОБРАБОТКА ВВОДА
     # =========================================================================
@@ -228,6 +230,7 @@ class MainMenu:
         """Отрисовывает меню."""
         # --- 1. ФОН ---
         if self.bg_image:
+            # Фон вписан с сохранением пропорций (letterbox) — центрируем.
             bg_x = (WIDTH - self.bg_image.get_width()) // 2
             bg_y = (HEIGHT - self.bg_image.get_height()) // 2
             self.screen.blit(self.bg_image, (bg_x, bg_y))
@@ -239,62 +242,118 @@ class MainMenu:
             overlay.set_alpha(180)
             overlay.fill(BLACK)
             self.screen.blit(overlay, (0, 0))
-        
+
         # --- 2. КНОПКИ СЛЕВА ---
         items = self._get_current_items()
-        
+
+        # Очищаем прямоугольники кнопок — заполним заново в этом кадре.
+        # По ним работает обработка мыши (наведение/клик).
+        self._button_rects = []
+
         # Позиция первой кнопки (слева, по вертикали — по центру группы)
         button_x = 50
         button_height = 50
         button_spacing = 15
         total_height = len(items) * button_height + (len(items) - 1) * button_spacing
         start_y = HEIGHT // 2 - total_height // 2
-        
+
         font = self._get_font(32)
         button_width = 200
-        
+
         for i, item_text in enumerate(items):
             y = start_y + i * (button_height + button_spacing)
             is_selected = (i == self.selected_index)
-            
-            # Прямоугольник кнопки (полупрозрачный)
+
+            # Прямоугольник кнопки
             button_rect = pygame.Rect(button_x, y, button_width, button_height)
-            
-            # Фон кнопки
+            # Сохраняем для обработки мыши.
+            self._button_rects.append((button_rect, i))
+
+            # Фон кнопки (полупрозрачный)
             if is_selected:
-                bg_color = (60, 50, 20, 220)   # Тёмно-жёлтый для выбранной
+                bg_color = (60, 50, 20, 220)   # тёмно-жёлтый для выбранной
             else:
-                bg_color = (0, 0, 0, 180)      # Почти чёрный для остальных
-            
-            # Полупрозрачная поверхность
+                bg_color = (0, 0, 0, 180)      # почти чёрный для остальных
+
             button_surf = pygame.Surface((button_width, button_height), pygame.SRCALPHA)
             button_surf.fill(bg_color)
             self.screen.blit(button_surf, button_rect)
-            
+
             # Рамка
             if is_selected:
                 pygame.draw.rect(self.screen, YELLOW, button_rect, 3)
             else:
                 pygame.draw.rect(self.screen, (100, 100, 100), button_rect, 2)
-            
+
             # Маркер выбора (слева от текста)
             if is_selected:
                 marker = font.render(">>", True, YELLOW)
-                self.screen.blit(marker, (button_x + 15, y + button_height // 2 - marker.get_height() // 2))
-            
+                self.screen.blit(
+                    marker,
+                    (button_x + 15,
+                     y + button_height // 2 - marker.get_height() // 2)
+                )
+
             # Текст пункта меню
             text_color = YELLOW if is_selected else WHITE
             text_surf = font.render(item_text, True, text_color)
-            # Текст с отступом от маркера (или от края, если не выбран)
             text_x = button_x + 50 if is_selected else button_x + 25
             text_y = y + button_height // 2 - text_surf.get_height() // 2
             self.screen.blit(text_surf, (text_x, text_y))
-        
+
         # --- 3. ПОДСКАЗКИ УПРАВЛЕНИЯ ВНИЗУ ---
         hint_font = self._get_font(20)
         if self.mode == "main":
-            hint_text = "↑ ↓ — выбор   |   Enter — подтвердить   |   ESC — выйти"
+            hint_text = "↑ ↓ / мышь — выбор   |   Enter / ЛКМ — подтвердить   |   ESC — выйти"
         else:
-            hint_text = "↑ ↓ — выбор   |   Enter — загрузить   |   ESC — назад"
+            hint_text = "↑ ↓ / мышь — выбор   |   Enter / ЛКМ — загрузить   |   ESC — назад"
         hint_surf = hint_font.render(hint_text, True, (180, 180, 180))
         self.screen.blit(hint_surf, (WIDTH // 2 - hint_surf.get_width() // 2, HEIGHT - 30))
+
+        # --- 4. КУРСОР-РУКА НАД КЛИКАБЕЛЬНЫМИ ПУНКТАМИ ---
+        hovering = False
+        mx, my = pygame.mouse.get_pos()
+        for rect, _idx in self._button_rects:
+            if rect.collidepoint(mx, my):
+                hovering = True
+                break
+        try:
+            pygame.mouse.set_cursor(
+                pygame.SYSTEM_CURSOR_HAND if hovering else pygame.SYSTEM_CURSOR_ARROW
+            )
+        except Exception:
+            # На некоторых платформах курсор может не поддерживаться — не падаем.
+            pass
+        
+    # =========================================================================
+    # МЫШЬ
+    # =========================================================================
+
+    def _handle_mouse_motion(self, pos):
+        """
+        Наведение мыши: если курсор над пунктом меню — выделяем его
+        (как стрелками). Это даёт визуальный отклик до клика.
+        """
+        mx, my = pos
+        for rect, idx in self._button_rects:
+            if rect.collidepoint(mx, my):
+                if self.selected_index != idx:
+                    self.selected_index = idx
+                return
+
+    def _handle_mouse_click(self, pos):
+        """
+        Клик ЛКМ: если попали в пункт меню — выбираем его
+        (как Enter). Возвращает результат, если это действие
+        завершает меню (new_game / exit / load_game), иначе None.
+        """
+        mx, my = pos
+        for rect, idx in self._button_rects:
+            if rect.collidepoint(mx, my):
+                # Клик по пункту = выбор + подтверждение (как Enter).
+                self.selected_index = idx
+                if self.mode == "main":
+                    return self._handle_main_selection()
+                else:
+                    return self._handle_load_selection()
+        return None
