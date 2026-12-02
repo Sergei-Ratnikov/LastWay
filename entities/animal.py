@@ -43,13 +43,18 @@ class Animal(Actor):
         self.action_timer = 0
         self.path: list[tuple[int, int]] = []
 
+        # Отдельный таймер для роста потребностей
+        self.last_needs_update = 0
+
     def update_needs(self, current_time: int):
-        if current_time - self.last_move_time < 5000:
+        # Потребности растут раз в секунду. Порог 1000 мс — для теста,
+        # чтобы кошка начинала двигаться через ~20-30 секунд, а не через 2 минуты.
+        if current_time - self.last_needs_update < 1000:
             return
-        self.last_move_time = current_time
-        self.hunger = min(100, self.hunger + 1)
+        self.last_needs_update = current_time
+        self.hunger = min(100, self.hunger + 2)
         self.energy = max(0, self.energy - 1)
-        self.boredom = min(100, self.boredom + 1)
+        self.boredom = min(100, self.boredom + 2)
 
     def decide_action(self, current_map):
         if self.hunger > 70 and self.points_of_interest["food"]:
@@ -69,6 +74,13 @@ class Animal(Actor):
             return
 
         if (self.x, self.y) == self.target:
+            # Удовлетворяем потребность, из-за которой пришли
+            if self.target == self.points_of_interest.get("food"):
+                self.hunger = max(0, self.hunger - 40)
+            elif self.target == self.points_of_interest.get("home"):
+                self.energy = min(100, self.energy + 40)
+            elif self.target == self.points_of_interest.get("toy"):
+                self.boredom = max(0, self.boredom - 40)
             self.action = "idle"
             self.path = []
             self.target = None
