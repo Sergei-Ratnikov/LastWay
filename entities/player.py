@@ -28,7 +28,6 @@ class Player(Person):
             gender=gender,
             x=x,
             y=y,
-            max_weight=50.0,
         )
         self.player_class = player_class
 
@@ -57,7 +56,6 @@ class Player(Person):
         player.facing = data.get("facing", "south")
         player.health = data.get("health", 100)
         player.max_health = data.get("max_health", 100)
-        player.max_weight = data.get("max_weight", 50.0)
         player.skills = dict(data.get("skills", {}))
         player.faction = data.get("faction", "neutral")
         # Старые сейвы могут содержать "humanity"/"days_left" в player —

@@ -492,7 +492,8 @@ class InventoryMenu:
 
             screen.blit(value_surf, (x + 30, slot_y + 25))
 
-        weight_text = f"Вес: {inv.get_total_weight():.1f}/{inv.max_weight:.1f} кг"
+        weight_text = f"Вес: {inv.get_total_weight():.1f} кг"
+        
         screen.blit(self._get_font(16).render(weight_text, True, (180, 180, 180)), (x + 10, y + h - 25))
 
     def _render_inventory_block(self, screen, x, y, w, h):

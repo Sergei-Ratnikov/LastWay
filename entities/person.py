@@ -12,18 +12,14 @@ class Person(Actor):
     Базовый человек
     """
     def __init__(self, actor_id: str, name: str, gender: str,
-                 x: int = 0, y: int = 0, max_weight: float = 50.0):
+                 x: int = 0, y: int = 0):
         """
         Создаёт базового человека.
-        Аргументы:
-            максимальный переносимый вес
-            навыки
-            фракция
+        Аргументы: навыки, фракция
         """
         super().__init__(actor_id=actor_id, name=name, gender=gender, x=x, y=y)
-        self.max_weight = max_weight
         self.skills: dict[str, int] = {}
-        self.faction: str = "neutral"
+        self.faction: str = "neutral"   
 
     # =========================================================================
     # СЕРИАЛИЗАЦИЯ (расширяет Actor)
@@ -32,7 +28,6 @@ class Person(Actor):
         '''Сериализация'''
         data = super().to_dict()
         data.update({
-            "max_weight": self.max_weight,
             "skills": dict(self.skills),
             "faction": self.faction,
         })
@@ -46,7 +41,6 @@ class Person(Actor):
             gender=data.get("gender", "any"),
             x=data.get("x", 0),
             y=data.get("y", 0),
-            max_weight=data.get("max_weight", 50.0),
         )
         person.facing = data.get("facing", "south")
         person.health = data.get("health", 100)

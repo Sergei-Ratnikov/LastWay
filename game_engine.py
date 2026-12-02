@@ -45,9 +45,6 @@ class GameEngine:
         self.game_state.player.x = player_x
         self.game_state.player.y = player_y
 
-        # Синхронизируем лимит веса инвентаря с классом игрока
-        self.game_state.inventory.max_weight = self.game_state.player.max_weight
-
         # Состояние движения
         self.move_queue = []
         self.player_target = None

@@ -30,7 +30,6 @@ class NPC(Person):
             gender=gender,
             x=x,
             y=y,
-            max_weight=50.0,
         )
 
         self.dialog_id = dialog_id
@@ -100,7 +99,6 @@ class NPC(Person):
         npc.facing = data.get("facing", "south")
         npc.health = data.get("health", 100)
         npc.max_health = data.get("max_health", 100)
-        npc.max_weight = data.get("max_weight", 50.0)
         npc.skills = dict(data.get("skills", {}))
         npc.faction = data.get("faction", "neutral")
 

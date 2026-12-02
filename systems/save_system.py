@@ -178,8 +178,6 @@ class SaveSystem:
         equipped_data = data["player"].get("equipped", {})
         game_state.inventory.load_equipped_from_dict(equipped_data)
         
-        game_state.inventory.max_weight = game_state.player.max_weight
-        
         game_state.location = location_data["location_id"]
         log.info(f"ЗАГРУЗКА: игрок на ({game_state.player.x},{game_state.player.y}), "
                  f"класс={game_state.player.player_class}, "

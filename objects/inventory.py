@@ -17,10 +17,14 @@ class Inventory:
     Отвечает только на вопросы «что где лежит» и «положи/убери».
     """
 
-    def __init__(self, max_weight: float = 50.0):
+class Inventory:
+    """
+    Инвентарь: «склад фактов». Хранит items + equipped.
+    Никаких лимитов веса/ячеек — правила в InventorySystem.
+    """
+    def __init__(self):
         self.items: list[Item] = []
         self.equipped: dict[PaperDollSlot, Item] = {}
-        self.max_weight = max_weight
 
     # =========================================================================
     # ДОБАВЛЕНИЕ / УДАЛЕНИЕ
