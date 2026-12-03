@@ -134,7 +134,7 @@ class InventoryMenu:
             self.source_selected = value
 
     def _get_active_items(self) -> list:
-        inv = self.engine.game_state.inventory
+        inv = self.engine.game_state.player.inventory
         if self.active_block == "paper_doll":
             return []
         if self.active_block == "archive":
@@ -272,7 +272,7 @@ class InventoryMenu:
                 storage = getattr(item.storage_type, 'value', None)
                 if storage in ("archive", "casket", "burden"):
                     self.active_block = storage
-                    items_in_block = self.engine.game_state.inventory.get_items_by_storage(storage)
+                    items_in_block = self.engine.game_state.player.inventory.get_items_by_storage(storage)
                     if items_in_block:
                         self._set_selected_index(len(items_in_block) - 1)
 
@@ -367,7 +367,7 @@ class InventoryMenu:
                 slot = PaperDollSlot(slot_id)
             except ValueError:
                 return
-            item = self.engine.game_state.inventory.get_equipped(slot)
+            item = self.engine.game_state.player.inventory.get_equipped(slot)
             if item is None:
                 self.engine._show_message("Слот пуст")
                 return
@@ -465,7 +465,7 @@ class InventoryMenu:
         item_font = self._get_font(16)
         slot_height = 45
         start_y = y + 50
-        inv = self.engine.game_state.inventory
+        inv = self.engine.game_state.player.inventory
 
         for i, (slot_id, slot_name) in enumerate(PAPERDOLL_SLOTS):
             slot_y = start_y + i * slot_height
@@ -505,7 +505,7 @@ class InventoryMenu:
         screen.blit(self._get_font(22).render("ИНВЕНТАРЬ", True, YELLOW), (x + 10, y + 8))
 
         # Счётчик ячеек поклажи
-        inv = self.engine.game_state.inventory
+        inv = self.engine.game_state.player.inventory
         burden_items = inv.get_items_by_storage("burden")
         burden_used = len(burden_items)
         burden_label = f"ПОКЛАЖА ({burden_used}/10)"
@@ -560,7 +560,7 @@ class InventoryMenu:
         label_color = YELLOW if is_active else (150, 140, 110)
         screen.blit(self._get_font(16).render(f"[{label}]", True, label_color), (x + 8, y + 4))
 
-        inv = self.engine.game_state.inventory
+        inv = self.engine.game_state.player.inventory
         items = inv.get_items_by_storage(block_id)
 
         item_font = self._get_font(16)
@@ -721,7 +721,7 @@ class InventoryMenu:
         label_color = YELLOW if is_active else (150, 140, 110)
         screen.blit(self._get_font(16).render(f"[{label}]", True, label_color), (x + 8, y + 4))
 
-        inv = self.engine.game_state.inventory
+        inv = self.engine.game_state.player.inventory
         items = inv.get_items_by_storage("burden")
 
         item_font = self._get_font(16)

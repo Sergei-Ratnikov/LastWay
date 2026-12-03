@@ -40,10 +40,6 @@ class SaveSystem:
         
         # Данные игрока
         player_data = game_state.player.to_dict()
-        # Сериализуем инвентарь как список словарей
-        player_data["inventory"] = game_state.inventory.to_dict_list()
-        # FIX: сериализуем экипировку
-        player_data["equipped"] = game_state.inventory.equipped_to_dict()
         player_data["humanity"] = game_state.humanity
         player_data["days_left"] = game_state.days_left
         log.info(f"СБОР: игрок на ({player_data['x']},{player_data['y']}), "
@@ -62,14 +58,19 @@ class SaveSystem:
         }
         log.info(f"СБОР: двери: {location_data['doors']}")
         
+        # for npc in current_map.npcs:
+        #     location_data["npcs"].append({
+        #         "id": npc.id,
+        #         "x": npc.x,
+        #         "y": npc.y,
+        #         "patrol_index": npc.patrol_index,
+        #         "path": npc.path,
+        #     })
         for npc in current_map.npcs:
-            location_data["npcs"].append({
-                "id": npc.id,
-                "x": npc.x,
-                "y": npc.y,
-                "patrol_index": npc.patrol_index,
-                "path": npc.path,
-            })
+            npc_data = npc.to_dict()
+            npc_data["patrol_index"] = npc.patrol_index  # уже в to_dict
+            location_data["npcs"].append(npc_data)
+
             log.info(f"СБОР: NPC {npc.id} на ({npc.x},{npc.y}), patrol_index={npc.patrol_index}")
         
         for animal in current_map.animals:
@@ -171,18 +172,18 @@ class SaveSystem:
         game_state.player = Player.from_dict(data["player"])
         game_state.humanity = data["player"].get("humanity", 50)
         game_state.days_left = data["player"].get("days_left", 14)
-        # Загружаем инвентарь из списка словарей
-        inventory_data = data["player"].get("inventory", [])
-        game_state.inventory.load_from_dict_list(inventory_data)
-        # FIX: загружаем экипировку
-        equipped_data = data["player"].get("equipped", {})
-        game_state.inventory.load_equipped_from_dict(equipped_data)
+        # # Загружаем инвентарь из списка словарей
+        # inventory_data = data["player"].get("inventory", [])
+        # game_state.inventory.load_from_dict_list(inventory_data)
+        # # FIX: загружаем экипировку
+        # equipped_data = data["player"].get("equipped", {})
+        # game_state.inventory.load_equipped_from_dict(equipped_data)
         
         game_state.location = location_data["location_id"]
         log.info(f"ЗАГРУЗКА: игрок на ({game_state.player.x},{game_state.player.y}), "
                  f"класс={game_state.player.player_class}, "
-                 f"предметов в инвентаре={len(game_state.inventory.items)}, "
-                 f"экипировано={len(game_state.inventory.equipped)}")
+                 f"предметов в инвентаре={len(game_state.player.inventory.items)}, "
+                 f"экипировано={len(game_state.player.inventory.equipped)}")
 
 
         # --- 2.1. ВОССТАНАВЛИВАЕМ ФЛАГИ ---
@@ -200,16 +201,26 @@ class SaveSystem:
         log.info(f"ЗАГРУЗКА: двери восстановлены: {location_data['doors']}")
         
         # --- 4. ВОССТАНАВЛИВАЕМ NPC ---
-        for npc_save in location_data["npcs"]:
+        # Источник — location_data["npcs"] (то, что было сохранено в
+        # collect_data через npc.to_dict()). Каждый NPC теперь содержит
+        # свой inventory + equipped — восстанавливаем их.
+        for npc_save in location_data.get("npcs", []):
             for npc in new_map.npcs:
-                if npc.id == npc_save["id"]:
-                    npc.x = npc_save["x"]
-                    npc.y = npc_save["y"]
-                    npc.patrol_index = npc_save["patrol_index"]
-                    npc.path = [tuple(p) for p in npc_save["path"]]
+                if npc.id == npc_save.get("id"):
+                    npc.x = npc_save.get("x", npc.x)
+                    npc.y = npc_save.get("y", npc.y)
+                    npc.patrol_index = npc_save.get("patrol_index", 0)
+                    npc.path = [tuple(p) for p in npc_save.get("path", [])]
                     npc.wait_until = 0
-                    log.info(f"ЗАГРУЗКА: NPC {npc.id} восстановлен на ({npc.x},{npc.y})")
-                    break
+                    # Восстанавливаем инвентарь NPC из сейва.
+                    npc.inventory.load_from_dict_list(
+                        npc_save.get("inventory", []))
+                    npc.inventory.load_equipped_from_dict(
+                        npc_save.get("equipped", {}))
+                    log.info(f"ЗАГРУЗКА: NPC {npc.id} восстановлен на "
+                             f"({npc.x},{npc.y}), предметов="
+                             f"{len(npc.inventory.items)}")
+                    break          
         
         # --- 5. ВОССТАНАВЛИВАЕМ ЖИВОТНЫХ ---
         new_map.animals.clear()

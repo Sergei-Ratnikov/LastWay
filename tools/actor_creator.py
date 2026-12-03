@@ -25,6 +25,8 @@ if PROJECT_ROOT not in sys.path:
 # ---------------------------------------------------------------------------
 ACTORS_JSON_PATH = os.path.join(PROJECT_ROOT, "data", "actors.json")
 
+ITEMS_JSON_PATH = os.path.join(PROJECT_ROOT, "data", "items.json")
+
 ACTOR_TYPES = {
     "npc": "npc",
     "animal": "ani",
@@ -90,7 +92,13 @@ class ActorCreatorApp:
         self.current_editing_id = None
         self.current_generated_id = None
         self.field_widgets = {}
-        
+
+        # Данные предметов (для инвентаря NPC)
+        self.items_data = self._load_items()
+
+        # Текущее содержимое инвентаря редактируемого NPC: list[(item_id, qty)]
+        self.current_inventory = []
+
         # FIX: флаги защиты от рекурсии (ДО _build_ui!)
         self._is_rebuilding = False
         self._movement_trace_id = None
@@ -113,6 +121,17 @@ class ActorCreatorApp:
             messagebox.showerror("Ошибка чтения",
                                  f"Не удалось прочитать actors.json:\n{e}")
             self.actors_data = {}
+
+    def _load_items(self) -> dict:
+        """Читает data/items.json. Возвращает пустой dict, если файла нет."""
+        if not os.path.exists(ITEMS_JSON_PATH):
+            return {}
+        try:
+            with open(ITEMS_JSON_PATH, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception as e:
+            messagebox.showerror("Ошибка чтения items.json", str(e))
+            return {}
     
     def _save_actors_json(self):
         try:
@@ -487,10 +506,51 @@ class ActorCreatorApp:
                         self._create_field_widget(grid_frame, row, follow_info,
                                                   old_values)
                         row += 1
+
+            # Секция «Инвентарь» — только для NPC.
+            if actor_type == "npc":
+                inv_frame = ttk.LabelFrame(grid_frame, text="Инвентарь")
+                inv_frame.grid(row=row, column=0, columnspan=2,
+                               sticky="ew", padx=5, pady=8)
+                row += 1
+
+                self.inv_count_label = ttk.Label(
+                    inv_frame, text=self._inventory_summary()
+                )
+                self.inv_count_label.pack(side=tk.LEFT, padx=5)
+                ttk.Button(
+                    inv_frame, text="✎ Редактировать",
+                    command=self._edit_inventory
+                ).pack(side=tk.RIGHT, padx=5)
             
             grid_frame.columnconfigure(1, weight=1)
         finally:
             self._is_rebuilding = False
+
+
+    # =========================================================================
+    # ИНВЕНТАРЬ NPC
+    # =========================================================================
+
+    def _inventory_summary(self) -> str:
+        """Краткая сводка: всего предметов и уникальных стаков."""
+        total = sum(qty for _, qty in self.current_inventory)
+        return f"Предметов: {total} (уникальных: {len(self.current_inventory)})"
+
+    def _edit_inventory(self):
+        """Открывает окно редактирования инвентаря NPC."""
+        InventoryEditorWindow(
+            self.root,
+            self.items_data,
+            self.current_inventory,
+            self._on_inventory_changed,
+        )
+
+    def _on_inventory_changed(self, items):
+        """Колбэк из окна редактирования: сохранить новый состав."""
+        self.current_inventory = list(items)
+        if hasattr(self, "inv_count_label") and self.inv_count_label.winfo_exists():
+            self.inv_count_label.configure(text=self._inventory_summary())
     
     def _create_field_widget(self, parent, row, field_info, old_values=None):
         """Создаёт один виджет поля."""
@@ -605,6 +665,7 @@ class ActorCreatorApp:
         """Очищает форму."""
         self.current_editing_id = None
         self.current_generated_id = None
+        self.current_inventory = []
         
         if hasattr(self, 'suffix_var'):
             self.suffix_var.set("")
@@ -745,6 +806,17 @@ class ActorCreatorApp:
                         pass
         finally:
             self._is_rebuilding = False
+
+        # Загружаем инвентарь NPC (если он есть в actors.json).
+        if actor_type == "npc":
+            raw_inv = data.get("inventory", [])
+            # Схлопываем одинаковые ID: ["a","a","b"] -> [("a",2), ("b",1)]
+            counts = {}
+            for item_id in raw_inv:
+                counts[item_id] = counts.get(item_id, 0) + 1
+            self.current_inventory = list(counts.items())
+        else:
+            self.current_inventory = [] 
         
         self.status_var.set(f"Редактирование: {actor_id}")
 
@@ -837,6 +909,14 @@ class ActorCreatorApp:
                 data[field_name] = int(var.get())
             else:
                 data[field_name] = str(var.get())
+
+        # Инвентарь NPC: (id, qty) -> плоский список id (дубли для qty).
+        # Совместимо с NPC.from_actor_data (читает по одному).
+        if actor_type == "npc":
+            inv_flat = []
+            for item_id, qty in self.current_inventory:
+                inv_flat.extend([item_id] * qty)
+            data["inventory"] = inv_flat
         
         # Сохраняем
         self.actors_data[actor_id] = data
@@ -889,6 +969,115 @@ class ActorCreatorApp:
     def run(self):
         self.root.mainloop()
 
+# =============================================================================
+# ОКНО РЕДАКТИРОВАНИЯ ИНВЕНТАРЯ NPC
+# =============================================================================
+
+class InventoryEditorWindow(tk.Toplevel):
+    """
+    Окно для наполнения инвентаря NPC предметами из items.json.
+    Слева — доступные предметы (поиск), справа — содержимое.
+    Результат: list[(item_id, qty)].
+    """
+
+    def __init__(self, parent, items_data, current_items, on_close):
+        super().__init__(parent)
+        self.title("Инвентарь NPC")
+        self.geometry("900x600")
+        self.items_data = items_data
+        self.result_items = list(current_items)  # list[(item_id, qty)]
+        self.on_close = on_close
+
+        # --- Левая панель: доступные предметы ---
+        left = ttk.Frame(self)
+        left.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=5, pady=5)
+
+        ttk.Label(left, text="Предметы (из items.json):").pack(anchor="w")
+        self.search_var = tk.StringVar()
+        self.search_var.trace_add("write", lambda *a: self._refresh_available())
+        ttk.Entry(left, textvariable=self.search_var).pack(fill=tk.X, pady=2)
+
+        self.avail_list = tk.Listbox(left, font=("Consolas", 10))
+        self.avail_list.pack(fill=tk.BOTH, expand=True)
+        self.avail_list.bind("<Double-Button-1>", lambda e: self._add_selected())
+        self._refresh_available()
+        # self._available_ids = []
+
+        ttk.Button(left, text="→ Добавить",
+                   command=self._add_selected).pack(fill=tk.X, pady=2)
+
+        # --- Правая панель: содержимое ---
+        right = ttk.Frame(self)
+        right.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=5, pady=5)
+
+        ttk.Label(right, text="Инвентарь NPC:").pack(anchor="w")
+        self.result_list = tk.Listbox(right, font=("Consolas", 10))
+        self.result_list.pack(fill=tk.BOTH, expand=True)
+        self._refresh_result()
+
+        btn_frame = ttk.Frame(right)
+        btn_frame.pack(fill=tk.X, pady=2)
+        ttk.Button(btn_frame, text="← Удалить",
+                   command=self._remove_selected).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_frame, text="−",
+                   command=lambda: self._change_qty(-1)).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_frame, text="+",
+                   command=lambda: self._change_qty(+1)).pack(side=tk.LEFT, padx=2)
+
+        ttk.Button(right, text="✓ Готово",
+                   command=self._confirm).pack(fill=tk.X, pady=5)
+
+    def _refresh_available(self):
+        self.avail_list.delete(0, tk.END)
+        q = self.search_var.get().strip().lower()
+        self._available_ids = []
+        for item_id, data in sorted(self.items_data.items()):
+            name = data.get("name", "?")
+            if q and q not in item_id.lower() and q not in name.lower():
+                continue
+            self.avail_list.insert(tk.END, f"{item_id} — {name}")
+            self._available_ids.append(item_id)
+
+    def _refresh_result(self):
+        self.result_list.delete(0, tk.END)
+        for item_id, qty in self.result_items:
+            name = self.items_data.get(item_id, {}).get("name", "?")
+            self.result_list.insert(tk.END, f"{item_id} — {name} (x{qty})")
+
+    def _add_selected(self):
+        sel = self.avail_list.curselection()
+        if not sel:
+            return
+        item_id = self._available_ids[sel[0]]
+        # Если уже есть — увеличиваем количество.
+        for i, (iid, qty) in enumerate(self.result_items):
+            if iid == item_id:
+                self.result_items[i] = (iid, qty + 1)
+                self._refresh_result()
+                return
+        self.result_items.append((item_id, 1))
+        self._refresh_result()
+
+    def _remove_selected(self):
+        sel = self.result_list.curselection()
+        if not sel:
+            return
+        del self.result_items[sel[0]]
+        self._refresh_result()
+
+    def _change_qty(self, delta):
+        sel = self.result_list.curselection()
+        if not sel:
+            return
+        i = sel[0]
+        iid, qty = self.result_items[i]
+        new_qty = max(1, qty + delta)
+        self.result_items[i] = (iid, new_qty)
+        self._refresh_result()
+
+    def _confirm(self):
+        self.on_close(list(self.result_items))
+        self.destroy()
 
 # ---------------------------------------------------------------------------
 # ТОЧКА ВХОДА

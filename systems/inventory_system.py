@@ -61,7 +61,13 @@ class InventorySystem:
     # -------------------------------------------------------------------------
 
     def _inv(self):
-        return self.engine.game_state.inventory
+        """
+        Инвентарь актора. Раньше был единый game_state.inventory,
+        теперь — у каждого Person свой. InventorySystem работает
+        с инвентарём игрока по умолчанию (для UI), но методы можно
+        вызывать и для NPC, передав его инвентарь.
+        """
+        return self.engine.game_state.player.inventory
 
     def _actor(self):
         return self.engine.game_state.player

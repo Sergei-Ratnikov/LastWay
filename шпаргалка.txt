@@ -1,5 +1,5 @@
 git add .
-git commit -m "Удалена логика максимального веса max_weight"
+git commit -m "Добавлена переменная inventory в класс Person, теперь у каждого человека (NPC и Player) есть свой инвентарь. Правки в сохранении-загрузке. Дополнена утилита actor_creator"
 git push
 git push --force origin master - если есть расхождениЯ, но я уверен, что у меня последняя версия
 git clone https://

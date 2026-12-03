@@ -1,14 +1,23 @@
 {
   "ani_001_cat": {
-    "name": "Кошка",
-    "gender": "female",
-    "species": "cat",
     "behavior_type": "emergent_needs",
+    "gender": "female",
+    "name": "Кошка",
     "points_of_interest": {
-      "food": [3, 3],
-      "home": [8, 4],
-      "toy": [6, 7]
-    }
+      "food": [
+        3,
+        3
+      ],
+      "home": [
+        8,
+        4
+      ],
+      "toy": [
+        6,
+        7
+      ]
+    },
+    "species": "cat"
   },
   "id_act_npc_001_guard": {
     "dialog_id": "test",
@@ -31,5 +40,16 @@
     "move_delay_ms": 500,
     "movement": "follow",
     "name": "Карлос"
+  },
+  "id_act_npc_004_monk": {
+    "dialog_id": "",
+    "gender": "male",
+    "inventory": [
+      "id_inv_clo_001_robe",
+      "id_inv_con_001_potion"
+    ],
+    "move_delay_ms": 500,
+    "movement": "stationary",
+    "name": "Монах"
   }
 }

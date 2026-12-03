@@ -25,9 +25,6 @@ class GameState:
         # --- ДАННЫЕ ИГРОКА ---
         self.player = Player(player_class="Идальго", gender="male")
 
-        # Инвентарь — отдельный объект (не часть Player, пока)
-        self.inventory = Inventory()
-
         # --- СЮЖЕТНЫЕ ФЛАГИ ---
         self.flags = {}
 
@@ -49,10 +46,6 @@ class GameState:
 
         # --- СОСТОЯНИЕ ОБЪЕКТОВ ---
         self.door_states = {}
-
-        # Смещение карты в игровом поле (центрирование). Заполняется движком.
-        # self.map_offset_x = 0
-        # self.map_offset_y = 0
 
         # Камера (левый верхний угол видимой области карты в пикселях).
         # Заполняется движком каждый кадр.
