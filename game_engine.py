@@ -516,12 +516,8 @@ class GameEngine:
         # --- 2. ЗАГРУЖАЕМ НОВУЮ ЛОКАЦИЮ ---
         self.current_map = Map(target_location_id, self.game_state, self.location_manager)
 
-        # Сброс камеры к новой карте: центрируем на игроке (или (0,0)).
-        self._center_camera_on_player()
-        self._clamp_camera()
         
         self.game_state.door_states = {}
-        # FIX: обновляем ID локации в GameState
         self.game_state.location = target_location_id
 
         # Пересоздаём dialog_system под новую локацию
@@ -602,6 +598,10 @@ class GameEngine:
         self.pending_interaction = None
         self.pending_target_cell = None
         self.pending_npc_id = None
+
+        # Сброс камеры к новой карте: центрируем на игроке (или (0,0)).
+        self._center_camera_on_player()
+        self._clamp_camera()
 
     # =============================================================================
     # ОТРИСОВКА
