@@ -105,9 +105,24 @@ class InventoryMenu:
             return "Источник"
         if self.source_type == "container":
             return getattr(self.source, 'name', 'Контейнер')
+        if self.source_type == "npc":
+            return getattr(self.source, 'name', 'NPC')
         if self.source_type == "drop":
             return "Куча на земле"
         return "Источник"
+
+    def _get_source_items(self) -> list:
+        """
+        Возвращает список предметов источника.
+        - container / drop: source.get_items()
+        - npc: source.inventory.get_items() (инвентарь NPC)
+        """
+        if self.source is None:
+            return []
+        if self.source_type == "npc":
+            inv = getattr(self.source, "inventory", None)
+            return inv.get_items() if inv else []
+        return self.source.get_items()
 
     def _get_block_order(self) -> list:
         return BLOCK_ORDER_EXCHANGE if self.mode == "exchange" else BLOCK_ORDER_DEFAULT
@@ -144,7 +159,7 @@ class InventoryMenu:
         if self.active_block == "burden":
             return inv.get_items_by_storage("burden")
         if self.active_block == "source":
-            return self.source.get_items() if self.source else []
+            return self._get_source_items()
         return []
 
     def _clamp_active_index(self):
@@ -255,7 +270,7 @@ class InventoryMenu:
 
             # --- SOURCE: взять ---
             if self.active_block == "source":
-                items = self.source.get_items() if self.source else []
+                items = self._get_source_items()
                 idx = self.source_selected
                 if not items or idx >= len(items):
                     self.engine._show_message("Нечего брать")
@@ -276,7 +291,7 @@ class InventoryMenu:
                     if items_in_block:
                         self._set_selected_index(len(items_in_block) - 1)
 
-                remaining = self.source.get_items() if self.source else []
+                remaining = self._get_source_items()
                 self.source_selected = (
                     min(self.source_selected, len(remaining) - 1) if remaining else 0
                 )
@@ -644,6 +659,8 @@ class InventoryMenu:
         # --- Заголовок ---
         if self.source_type == "container":
             title_text = getattr(self.source, "name", "Контейнер")
+        elif self.source_type == "npc":
+            title_text = getattr(self.source, "name", "NPC")
         else:
             title_text = "Куча на земле"
 
@@ -651,7 +668,7 @@ class InventoryMenu:
         pygame.draw.line(screen, (80, 70, 50), (x + 10, y + 35), (x + w - 10, y + 35), 1)
 
         # --- Список предметов ---
-        items = self.source.get_items()
+        items = self._get_source_items()
         item_font = self._get_font(18)
         row_height = 26
         max_visible = (h - 50) // row_height

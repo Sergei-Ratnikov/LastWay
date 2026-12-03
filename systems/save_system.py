@@ -293,7 +293,7 @@ class SaveSystem:
             "dialogs"
         )
         from systems.dialog_system import DialogSystem
-        self.engine.dialog_system = DialogSystem(game_state, dialogs_path)
+        self.engine.dialog_system = DialogSystem(game_state, dialogs_path, engine=self.engine)
         log.info(f"ЗАГРУЗКА: dialog_system пересоздан под {location_data['location_id']}")
         
         # --- 10. СБРАСЫВАЕМ СОСТОЯНИЯ ---

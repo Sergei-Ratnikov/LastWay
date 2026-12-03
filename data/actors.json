@@ -42,7 +42,7 @@
     "name": "Карлос"
   },
   "id_act_npc_004_monk": {
-    "dialog_id": "",
+    "dialog_id": "002_001",
     "gender": "male",
     "inventory": [
       "id_inv_clo_001_robe",

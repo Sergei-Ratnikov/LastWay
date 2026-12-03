@@ -72,6 +72,32 @@ class InventorySystem:
     def _actor(self):
         return self.engine.game_state.player
 
+    def _remove_from_source(self, item, source, source_type):
+        """
+        Удаляет предмет из источника.
+        - container: source.remove_item(item)
+        - drop:      source.take_item(item)
+        - npc:       source.inventory.remove_item(item)
+        """
+        if source_type == "npc":
+            source.inventory.remove_item(item)
+        elif source_type == "container":
+            source.remove_item(item)
+        else:  # drop
+            source.take_item(item)
+
+    def _add_to_source(self, item, source, source_type):
+        """
+        Кладёт предмет в источник.
+        - container: source.add_item(item)
+        - drop:      source.add_item(item)
+        - npc:       source.inventory.add_item(item)
+        """
+        if source_type == "npc":
+            source.inventory.add_item(item)
+        else:
+            source.add_item(item)
+
     def _count_by_category(self, category: ItemCategory) -> int:
         """Считает предметы категории в инвентаре + экипировке."""
         inv = self._inv()
@@ -160,20 +186,13 @@ class InventorySystem:
             for existing in inv.items:
                 if existing.id == item.id and existing.storage_type.value == "burden":
                     existing.quantity += item.quantity
-                    if source_type == "container":
-                        source.remove_item(item)
-                    else:
-                        source.take_item(item)
+                    self._remove_from_source(item, source, source_type)
                     total = existing.quantity
                     log.info(f"ИНВЕНТАРЬ: стак {item.name} -> {total} (из {source_type})")
                     return item.quantity, f"Взято: {item.name} (x{item.quantity})"
-            # Нет стака — кладём как новый (это займёт одну ячейку, уже проверено)
 
         inv.add_item(item)
-        if source_type == "container":
-            source.remove_item(item)
-        else:
-            source.take_item(item)
+        self._remove_from_source(item, source, source_type)
 
         log.info(f"ИНВЕНТАРЬ: взято {item.name} из {source_type}")
         return item.quantity, f"Взято: {item.name}" + (f" (x{item.quantity})" if item.quantity > 1 else "")
@@ -181,9 +200,7 @@ class InventorySystem:
     # -------------------------------------------------------------------------
     # ПЕРЕЛОЖИТЬ В ИСТОЧНИК (инвентарь -> контейнер/дроп)
     # -------------------------------------------------------------------------
-
     def transfer_to_source(self, item: Item, source, source_type: str, actor) -> tuple[bool, str]:
-        """Перекладывает предмет из инвентаря в контейнер/дроп. Квестовые — нельзя."""
         inv = self._inv()
 
         if item.category == ItemCategory.QUEST:
@@ -193,7 +210,7 @@ class InventorySystem:
         removed = inv.remove_item(item)
         if not removed:
             return False, "Предмет не найден в инвентаре"
-        source.add_item(item)
+        self._add_to_source(item, source, source_type)
         return True, f"Положено: {item.name}"
 
     # -------------------------------------------------------------------------

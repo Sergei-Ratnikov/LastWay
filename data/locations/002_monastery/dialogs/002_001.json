@@ -1,0 +1,18 @@
+{
+  "start": {
+    "text": "Приветствую!",
+    "entry_effects": [],
+    "choices": [
+      {
+        "text": "Покажи, что у тебя есть!",
+        "next_node": "close",
+        "base_skill": "",
+        "base_attribute": "",
+        "base_difficulty": 0,
+        "conditions": [],
+        "modifiers": [],
+        "effects": [{"type": "open_trade"}]
+      }
+    ]
+  }
+}

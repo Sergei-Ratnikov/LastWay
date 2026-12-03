@@ -60,11 +60,12 @@ class DialogueController:
         """
         gs = self.engine.game_state
         player = gs.player
-
+            
         # Инвентарь: агрегируем quantity по id (стаки уже объединены,
-        # но на всякий случай суммируем).
+        # но на всякий случай суммируем). Инвентарь теперь в Player
+        # (см. entities/person.py), не в GameState.
         inv_map = {}
-        for item in gs.inventory.get_items():
+        for item in player.inventory.get_items():
             inv_map[item.id] = inv_map.get(item.id, 0) + item.quantity
 
         player_snap = PlayerSnapshot(
@@ -202,9 +203,11 @@ class DialogueController:
         raw_index = self.visible_choices[visible_index]["index"]
         choice = self.current_node.choices[raw_index]
 
-        # 1. Эффекты выбора
+        # 1. Эффекты выбора. Если эффект вернул "abort" (например,
+        #    open_trade открыл обмен поверх игры) — дальше не идём.
         if choice.effects:
-            apply_effects(self.engine, choice.effects)
+            if apply_effects(self.engine, choice.effects) == "abort":
+                return
 
         # 2. Переход
         next_id = choice.next_node
@@ -212,7 +215,7 @@ class DialogueController:
             self.close()
             return
 
-        # 3. Вход в следующий узел (внутри — новые эффекты, снимок, выборы)
+        # 3. Вход в следующий узел
         self._enter_node(next_id)
 
     # -------------------------------------------------------------------------

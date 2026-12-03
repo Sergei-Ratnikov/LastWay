@@ -40,6 +40,11 @@
       "id": "id_act_npc_003_guard",
       "x": 12,
       "y": 4
+    },
+    {
+      "id": "id_act_npc_004_monk",
+      "x": 5,
+      "y": 19
     }
   ],
   "containers": [

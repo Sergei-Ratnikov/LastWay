@@ -97,6 +97,42 @@ class AddReputationEffect(BaseEffect):
         log.info(f"EFFECT: репутация NPC {npc_id} {delta:+d} -> {engine.game_state.flags[key]}")
 
 
+class OpenTradeEffect(BaseEffect):
+    """
+    Открывает обмен с текущим NPC.
+    JSON: {"type": "open_trade"}
+    Закрывает диалог, открывает InventoryMenu в режиме exchange
+    с источником 'npc'. Возвращает "abort", чтобы контроллер
+    не переходил к следующему узлу (диалог уже закрыт).
+    """
+    type_key = "open_trade"
+    param_spec = []  # параметров нет
+
+    def execute(self, engine, params):
+        # Достаём NPC из текущего диалога.
+        dialog_system = getattr(engine, "dialog_system", None)
+        controller = getattr(dialog_system, "controller", None) if dialog_system else None
+        npc = getattr(controller, "npc", None) if controller else None
+        if npc is None:
+            log.warning("EFFECT: open_trade без NPC в контексте — пропускаю")
+            return None
+
+        # Закрываем диалог (сбрасывает game_state.dialog_active и т.п.).
+        if dialog_system is not None:
+            dialog_system.close_dialog()
+
+        # Открываем обмен с инвентарём NPC.
+        inventory_menu = getattr(engine, "inventory_menu", None)
+        if inventory_menu is None:
+            log.error("EFFECT: open_trade — нет engine.inventory_menu")
+            return None
+        inventory_menu.open(npc, "npc")
+        log.info(f"EFFECT: открыт обмен с NPC {npc.id} ({npc.name})")
+
+        # Прерываем переход к следующему узлу диалога.
+        return "abort"
+
+    
 # -----------------------------------------------------------------------------
 # РЕЕСТР КОМАНД
 # -----------------------------------------------------------------------------
@@ -105,13 +141,16 @@ EFFECT_COMMANDS: dict[str, BaseEffect] = {
     "add_humanity":    AddHumanityEffect(),
     "add_npc_memory":  AddNPCMemoryEffect(),
     "add_reputation":  AddReputationEffect(),
+    "open_trade":      OpenTradeEffect(),
 }
 
 
 def apply_effects(engine, effects: list):
     """
     Применяет список эффектов по порядку.
-    Неизвестный тип — логируем и пропускаем (не роняем игру).
+    Возвращает "abort", если какой-то эффект потребовал прервать
+    дальнейшую обработку (например, open_trade открыл модальное окно),
+    иначе None.
     """
     for eff in effects:
         etype = eff.get("type")
@@ -120,6 +159,10 @@ def apply_effects(engine, effects: list):
             log.warning(f"EFFECTS: неизвестный эффект '{etype}', пропускаю")
             continue
         try:
-            command.execute(engine, eff)
+            result = command.execute(engine, eff)
         except Exception as e:
             log.error(f"EFFECTS: ошибка выполнения '{etype}': {e}")
+            continue
+        if result == "abort":
+            return "abort"
+    return None
