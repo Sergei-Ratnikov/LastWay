@@ -11,9 +11,9 @@
         "base_difficulty": 1,
         "conditions": [
           {
-            "type": "has_item",
-            "item_id": "id_inv_wea_001_dagger",
-            "min_qty": 1
+            "type": "player_class",
+            "value": "",
+            "in": []
           }
         ],
         "modifiers": [],
@@ -96,7 +96,11 @@
           }
         ],
         "modifiers": [],
-        "effects": []
+        "effects": [
+          {
+            "type": "open_trade"
+          }
+        ]
       }
     ]
   },

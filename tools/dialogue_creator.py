@@ -234,14 +234,37 @@ class ChoiceEditor(ttk.LabelFrame):
             ttk.Label(self, text=flabel + ":").grid(
                 row=i, column=0, sticky="w", padx=5, pady=2)
             var = tk.StringVar()
+
+            # Поле + (для next_node) кликабельный 'close' справа.
+            row_frame = ttk.Frame(self)
+            row_frame.grid(row=i, column=1, sticky="ew", padx=5, pady=2)
+            row_frame.columnconfigure(0, weight=1)
+
             if fname == "base_difficulty":
-                widget = ttk.Spinbox(self, textvariable=var, from_=0, to=999,
-                                     width=38)
+                widget = ttk.Spinbox(row_frame, textvariable=var,
+                                     from_=0, to=999, width=10)
+                widget.grid(row=0, column=0, sticky="w")
             else:
-                widget = ttk.Entry(self, textvariable=var, width=40)
-            widget.grid(row=i, column=1, sticky="ew", padx=5, pady=2)
+                widget = ttk.Entry(row_frame, textvariable=var, width=40)
+                widget.grid(row=0, column=0, sticky="ew")
+
+            if fname == "next_node":
+                # Кликабельный 'close': подчёркнутый текст, курсор-рука.
+                close_label = tk.Label(
+                    row_frame, text="close",
+                    fg="#1565c0", cursor="hand2",
+                    font=("TkDefaultFont", 9, "underline"),
+                )
+                close_label.grid(row=0, column=1, padx=(6, 0))
+                # По клику — вставить 'close' в поле.
+                close_label.bind(
+                    "<Button-1>",
+                    lambda e, v=var: v.set("close")
+                )
+
             var.trace_add("write", lambda *a: self._changed())
             self.simple_vars[fname] = var
+
 
         row = len(simple_fields)
         ttk.Label(self, text="Жёсткие условия:").grid(
@@ -303,17 +326,20 @@ class ChoiceEditor(ttk.LabelFrame):
 # =============================================================================
 
 class NodeEditor(ttk.Frame):
-    def __init__(self, parent, on_change=None, on_remove=None):
+    def __init__(self, parent, on_change=None, on_remove=None, on_id_change=None):
         super().__init__(parent)
         self.on_change = on_change
         self.on_remove = on_remove
+        self.on_id_change = on_id_change
 
         top = ttk.Frame(self)
         top.pack(fill=tk.X, padx=5, pady=5)
 
         ttk.Label(top, text="ID узла:").pack(side=tk.LEFT)
+
         self.id_var = tk.StringVar()
-        self.id_var.trace_add("write", lambda *a: self._changed())
+        self.id_var.trace_add("write", lambda *a: self._on_id_var_changed())
+
         ttk.Entry(top, textvariable=self.id_var, width=25).pack(side=tk.LEFT, padx=5)
 
         ttk.Label(top, text="Текст реплики:").pack(side=tk.LEFT, padx=(20, 0))
@@ -355,6 +381,12 @@ class NodeEditor(ttk.Frame):
             self.choice_editors.remove(ed)
         ed.destroy()
         self._changed()
+
+    def _on_id_var_changed(self):
+        """Реагирует на любое изменение ID в поле. Сообщает наружу."""
+        self._changed()
+        if self.on_id_change:
+            self.on_id_change(self)
 
     def set_data(self, node_id: str, node_data: dict):
         self.id_var.set(node_id)
@@ -509,7 +541,6 @@ class DialogueCreatorApp:
         ttk.Button(json_frame, text="🔄 Обновить предпросмотр",
                    command=self._update_json_preview).pack(anchor="e", padx=3, pady=2)
 
-
     def _bind_editor_mousewheel(self, event=None):
         """Включает прокрутку колесом мыши, когда курсор над редактором."""
         self.editor_canvas.bind_all("<MouseWheel>", self._on_editor_mousewheel)
@@ -533,38 +564,59 @@ class DialogueCreatorApp:
     # -------------------------------------------------------------------------
 
     def _add_node(self):
-        base = "node"
-        i = 1
-        while f"{base}_{i}" in self.node_editors:
-            i += 1
-        new_id = f"{base}_{i}"
+        # Первый узел в пустом диалоге — всегда 'start'.
+        if "start" not in self.node_editors:
+            new_id = "start"
+        else:
+            base = "node"
+            i = 1
+            while f"{base}_{i}" in self.node_editors:
+                i += 1
+            new_id = f"{base}_{i}"
         ed = NodeEditor(self.editor_host,
                         on_change=self._update_json_preview,
-                        on_remove=self._remove_node_by_editor)
+                        on_remove=self._remove_node_by_editor,
+                        on_id_change=self._on_node_id_changed)
         ed.set_data(new_id, {"text": "", "choices": []})
         self.node_editors[new_id] = ed
         self._refresh_nodes_list()
         self._select_node(new_id)
 
     def _open_node(self, node_id: str):
-        """Открывает редактор узла. Вызывается из кнопки ✎ и двойного клика."""
+        """Открывает редактор узла. Вызывается из кнопки ✎ и двойного клика."""        
         if node_id not in self.node_editors:
+            return
+        # Если уже открыт этот же редактор — не перепаковываем.
+        if self.current_editor is self.node_editors[node_id]:
             return
         self._show_node_editor(node_id)
 
+
+
     def _refresh_nodes_list(self):
         """
-        Перестраивает список строк узлов. Каждая строка:
-            [✎] ID_узла
-        Кнопка ✎ всегда открывает редактор (не зависит от выделения).
+        Перестраивает список узлов слева.
+        - 'start' — первым, зелёным.
+        - Остальные — по алфавиту ID.
+        - Узлы, где хотя бы один выбор ведёт в 'close', — красным.
         """
-        # Удаляем старые строки
         for row in self.node_rows:
             row["frame"].destroy()
         self.node_rows.clear()
 
-        # Создаём новые
-        for nid in sorted(self.node_editors.keys()):
+        # Сортируем: 'start' первым, остальные — по алфавиту.
+        def sort_key(nid):
+            return (0 if nid == "start" else 1, nid)
+
+        for nid in sorted(self.node_editors.keys(), key=sort_key):
+            ed = self.node_editors[nid]
+            # Определяем, есть ли в узле close.
+            _, node_data = ed.get_data()
+            has_close = any(
+                ch.get("next_node") == "close"
+                for ch in node_data.get("choices", [])
+            )
+
             row = ttk.Frame(self.nodes_list_host)
             row.pack(fill=tk.X, pady=1)
 
@@ -572,13 +624,57 @@ class DialogueCreatorApp:
                              command=lambda n=nid: self._open_node(n))
             btn.pack(side=tk.LEFT, padx=(0, 5))
 
-            label = ttk.Label(row, text=nid, font=("Consolas", 10))
-            label.pack(side=tk.LEFT, fill=tk.X, expand=True)
+            if nid == "start":
+                color = "#2e7d32"      # зелёный
+                font_style = ("Consolas", 10, "bold")
+            elif has_close:
+                color = "#c62828"      # красный
+                font_style = ("Consolas", 10)
+            else:
+                color = "#000000"      # обычный
+                font_style = ("Consolas", 10)
 
-            # Двойной клик по метке тоже открывает редактор (удобно).
+            label = tk.Label(row, text=nid, fg=color,
+                             font=font_style, anchor="w")
+            label.pack(side=tk.LEFT, fill=tk.X, expand=True)
+            # Двойной клик по метке тоже открывает редактор.
             label.bind("<Double-Button-1>", lambda e, n=nid: self._open_node(n))
 
-            self.node_rows.append({"id": nid, "frame": row, "btn": btn, "label": label})
+            self.node_rows.append({
+                "id": nid, "frame": row, "btn": btn, "label": label,
+                "base_color": color,
+            })
+
+
+    def _on_node_id_changed(self, ed):
+        """
+        Пользователь изменил ID узла в редакторе. Переносим ключ
+        в self.node_editors (старый -> новый), чтобы список и JSON
+        сразу отражали новое имя.
+        """
+        # Найти старый ключ для этого редактора.
+        old_id = None
+        for nid, editor in self.node_editors.items():
+            if editor is ed:
+                old_id = nid
+                break
+        if old_id is None:
+            return
+        new_id = ed.get_data()[0]  # текущее значение id_var
+        if not new_id or new_id == old_id:
+            return
+        if new_id in self.node_editors:
+            # Конфликт: такой ID уже есть. Откатывать не будем (пользователь
+            # ещё печатает), но подсветим в статусе.
+            self.status_var.set(f"⚠ ID '{new_id}' уже существует")
+            return
+        # Переносим ключ.
+        self.node_editors[new_id] = self.node_editors.pop(old_id)
+        if self.current_node_id == old_id:
+            self.current_node_id = new_id
+        self._refresh_nodes_list()
+        self._select_node(new_id)
+        self._update_json_preview()
 
     def _select_node(self, node_id: str):
         """Программно открывает редактор узла (вызывается после добавления)."""
@@ -597,12 +693,19 @@ class DialogueCreatorApp:
         self.current_editor = ed
         self._update_json_preview()
         self.status_var.set(f"Узел: {node_id}")
-        # Подсветка активной строки (простая: жирный шрифт)
+
+        # Подсветка активной строки: жирный, но с сохранением цвета.
         for row in self.node_rows:
-            if row["id"] == node_id:
-                row["label"].configure(font=("Consolas", 10, "bold"))
+            nid = row["id"]
+            if nid == node_id:
+                row["label"].configure(
+                    font=("Consolas", 10, "bold"),
+                    fg=row["base_color"])
             else:
-                row["label"].configure(font=("Consolas", 10))
+                row["label"].configure(
+                    font=("Consolas", 10),
+                    fg=row["base_color"])
+
         # Сбросить прокрутку редактора в начало
         self.editor_canvas.yview_moveto(0)
 
@@ -685,7 +788,8 @@ class DialogueCreatorApp:
         for node_id, node_data in data.items():
             ed = NodeEditor(self.editor_host,
                             on_change=self._update_json_preview,
-                            on_remove=self._remove_node_by_editor)
+                            on_remove=self._remove_node_by_editor,
+                            on_id_change=self._on_node_id_changed)
             ed.set_data(node_id, node_data)
             self.node_editors[node_id] = ed
 
@@ -725,7 +829,17 @@ class DialogueCreatorApp:
         self.current_editor = None
         self.current_node_id = None
         self.current_file_path = None
-        self._add_node()
+        # Первый узел всегда 'start'.
+
+        ed = NodeEditor(self.editor_host,
+                        on_change=self._update_json_preview,
+                        on_remove=self._remove_node_by_editor,
+                        on_id_change=self._on_node_id_changed)
+        ed.set_data("start", {"text": "", "choices": []})
+
+        self.node_editors["start"] = ed
+        self._refresh_nodes_list()
+        self._select_node("start")
         self.status_var.set("Новый диалог")
 
 

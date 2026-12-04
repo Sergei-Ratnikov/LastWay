@@ -1,5 +1,5 @@
 git add .
-git commit -m "Добавлена возможность обмена между персонажами после диалога, добавлено поле в диалоге "effects": [{"type": "open_trade"}] и эффект в dialogue/effects"
+git commit -m "Добавлена возможность обмена между персонажами после диалога, добавлено поле в диалоге effects: open_trade и эффект в dialogue/effects"
 git push
 git push --force origin master - если есть расхождениЯ, но я уверен, что у меня последняя версия
 git clone https://
