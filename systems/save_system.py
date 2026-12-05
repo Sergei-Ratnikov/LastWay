@@ -40,7 +40,6 @@ class SaveSystem:
         
         # Данные игрока
         player_data = game_state.player.to_dict()
-        player_data["humanity"] = game_state.humanity
         player_data["days_left"] = game_state.days_left
         log.info(f"СБОР: игрок на ({player_data['x']},{player_data['y']}), "
                  f"предметов в инвентаре: {len(player_data['inventory'])}, "
@@ -170,7 +169,6 @@ class SaveSystem:
         # --- 2. ВОССТАНАВЛИВАЕМ ИГРОКА ---
         from entities.player import Player
         game_state.player = Player.from_dict(data["player"])
-        game_state.humanity = data["player"].get("humanity", 50)
         game_state.days_left = data["player"].get("days_left", 14)
         # # Загружаем инвентарь из списка словарей
         # inventory_data = data["player"].get("inventory", [])
@@ -181,10 +179,9 @@ class SaveSystem:
         
         game_state.location = location_data["location_id"]
         log.info(f"ЗАГРУЗКА: игрок на ({game_state.player.x},{game_state.player.y}), "
-                 f"класс={game_state.player.player_class}, "
+                 f"класс={game_state.player.class_id}, "
                  f"предметов в инвентаре={len(game_state.player.inventory.items)}, "
                  f"экипировано={len(game_state.player.inventory.equipped)}")
-
 
         # --- 2.1. ВОССТАНАВЛИВАЕМ ФЛАГИ ---
         game_state.flags = dict(data.get("flags", {}))
@@ -329,7 +326,8 @@ class SaveSystem:
         return sorted([f[:-5] for f in files])
     
     def next_save_name(self):
-        base = self.engine.game_state.player.player_class or "Идальго"
+        # class_id (hidalgo/abbess/monk) — стабильнее, чем отображаемое имя.
+        base = self.engine.game_state.player.class_id or "hidalgo"
         loc = self.engine.current_map.location_id
         existing = self.list_saves()
         n = 1

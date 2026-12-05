@@ -1,21 +1,21 @@
 # systems/dialogue/controller.py
-
-
-'''
-ГЛАВНЫЙ КОНТРОЛЛЕР ДИАЛОГА
-Жизненный цикл:
-  1. start(dialog_id, npc) — загружает граф, собирает снимок, входит в start.
-  2. get_visible_choices() — фильтрует выборы через движок жёстких условий,
-     считает шансы через движок мягких модификаторов.
-  3. choose(index) — применяет эффекты выбора, переходит к next_node
-     (или закрывает диалог). Обновляет память NPC через эффекты.
-  4. close() — завершает диалог, чистит состояние.
-
-Контроллер НЕ рисует. UI (dialog_ui) получает от него готовую модель:
-  - current_text
-  - visible_choices (список dict: text, chance, index)
-  - is_active
-'''
+# =============================================================================
+# ГЛАВНЫЙ КОНТРОЛЛЕР ДИАЛОГА
+# =============================================================================
+# Жизненный цикл:
+#   1. start(dialog_id, npc) — загружает граф, собирает снимок, входит в start.
+#   2. get_visible_choices() — фильтрует выборы через движок жёстких условий,
+#      считает шансы через движок мягких модификаторов.
+#   3. choose(index) — применяет эффекты выбора, переходит к next_node
+#      (или закрывает диалог). Обновляет память NPC через эффекты.
+#   4. close() — завершает диалог, чистит состояние.
+#
+# ВАЖНО (после переезда статов в Person/Player):
+#   - humanity живёт в Player (не в GameState).
+#   - skills больше нет; вместо них — persuasion, knowledge, status,
+#     attack, defense и константы strength/agility/max_health/health.
+#   - PlayerSnapshot собирается из player, а не из game_state.
+# =============================================================================
 
 from logger import log
 from systems.dialogue.loader import DialogueLoader
@@ -57,25 +57,40 @@ class DialogueController:
         Собирает снимок мира на текущий момент.
         Инвентарь превращаем в {id: qty} — движкам нужен только факт/количество.
         Память и репутацию NPC читаем из GameState.flags (см. effects.py).
+        Статы игрока берём из player (humanity, persuasion, knowledge и т.д.),
+        а не из game_state.
         """
         gs = self.engine.game_state
         player = gs.player
-            
+
         # Инвентарь: агрегируем quantity по id (стаки уже объединены,
-        # но на всякий случай суммируем). Инвентарь теперь в Player
-        # (см. entities/person.py), не в GameState.
+        # но на всякий случай суммируем).
         inv_map = {}
         for item in player.inventory.get_items():
             inv_map[item.id] = inv_map.get(item.id, 0) + item.quantity
+        # Экипировка тоже считается «в инвентаре» для условий has_item.
+        for item in player.inventory.get_all_equipped().values():
+            inv_map[item.id] = inv_map.get(item.id, 0) + item.quantity
 
         player_snap = PlayerSnapshot(
-            player_class=player.player_class,
-            level=getattr(player, "level", 1),
-            skills=dict(player.skills),
-            attributes=dict(getattr(player, "attributes", {})),
-            humanity=gs.humanity,
+            player_class=player.class_id or "",
+            level=1,  # player.level пока нет — оставлено на будущее
+            # Константы класса
+            strength=player.strength,
+            agility=player.agility,
+            max_health=player.max_health,
+            health=player.health,
+            # Изменяемые характеристики
+            humanity=player.humanity,
+            knowledge=player.knowledge,
+            status=player.status,
+            attack=player.attack,
+            defense=player.defense,
+            persuasion=player.persuasion,
+            # Инвентарь
             inventory=inv_map,
-            statuses=dict(getattr(player, "statuses", {})),
+            # Дебаффы — пока нет поля у Player, оставлено на будущее.
+            statuses={},
         )
 
         env_snap = EnvironmentSnapshot(
@@ -152,11 +167,12 @@ class DialogueController:
 
         self.current_node = node
 
-        # 1. Эффекты входа в узел (могут менять флаги/память NPC)
+        # 1. Эффекты входа в узел (могут менять флаги/память NPC/человечность)
         if node.entry_effects:
             apply_effects(self.engine, node.entry_effects)
 
-        # 2. Пересобираем снимок ПОСЛЕ эффектов (важно: память NPC уже новая)
+        # 2. Пересобираем снимок ПОСЛЕ эффектов (важно: память NPC и
+        #    человечность уже новые).
         self.snapshot = self._build_snapshot()
 
         # 3. Фильтруем выборы и считаем шансы
@@ -203,11 +219,9 @@ class DialogueController:
         raw_index = self.visible_choices[visible_index]["index"]
         choice = self.current_node.choices[raw_index]
 
-        # 1. Эффекты выбора. Если эффект вернул "abort" (например,
-        #    open_trade открыл обмен поверх игры) — дальше не идём.
+        # 1. Эффекты выбора
         if choice.effects:
-            if apply_effects(self.engine, choice.effects) == "abort":
-                return
+            apply_effects(self.engine, choice.effects)
 
         # 2. Переход
         next_id = choice.next_node
@@ -215,7 +229,7 @@ class DialogueController:
             self.close()
             return
 
-        # 3. Вход в следующий узел
+        # 3. Вход в следующий узел (внутри — новые эффекты, снимок, выборы)
         self._enter_node(next_id)
 
     # -------------------------------------------------------------------------

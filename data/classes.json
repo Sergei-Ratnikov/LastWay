@@ -1,0 +1,44 @@
+{
+  "hidalgo": {
+    "id": "hidalgo",
+    "name": "Идальго",
+    "sex": "male",
+    "strength": 8,
+    "agility": 6,
+    "max_health": 60,
+    "knowledge": 2,
+    "humanity": 50,
+    "status": 5,
+    "attack": 6,
+    "defense": 4,
+    "persuasion": 3
+  },
+  "abbess": {
+    "id": "abbess",
+    "name": "Аббатиса",
+    "sex": "female",
+    "strength": 3,
+    "agility": 5,
+    "max_health": 45,
+    "knowledge": 8,
+    "humanity": 70,
+    "status": 7,
+    "attack": 2,
+    "defense": 3,
+    "persuasion": 8
+  },
+  "monk": {
+    "id": "monk",
+    "name": "Монах",
+    "sex": "male",
+    "strength": 5,
+    "agility": 4,
+    "max_health": 55,
+    "knowledge": 6,
+    "humanity": 65,
+    "status": 4,
+    "attack": 3,
+    "defense": 5,
+    "persuasion": 6
+  }
+}

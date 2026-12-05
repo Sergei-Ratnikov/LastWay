@@ -19,39 +19,24 @@ class GameState:
     Может быть сохранён в JSON и загружен обратно.
     """
 
-    def __init__(self):
+    def __init__(self, player_class_id: str = "hidalgo"):
+        """
+        player_class_id — ID класса из data/classes.json (hidalgo/abbess/monk).
+        Передаётся из main.py после выбора класса в меню.
+        """
         self.location = ""
-
-        # --- ДАННЫЕ ИГРОКА ---
-        self.player = Player(player_class="Идальго", gender="male")
-
-        # --- СЮЖЕТНЫЕ ФЛАГИ ---
+        self.player = Player(class_id=player_class_id)
         self.flags = {}
-
-        # --- ДИАЛОГОВАЯ СИСТЕМА ---
         self.dialog_active = False
         self.dialog_text = ""
         self.dialog_options = []
         self.dialog_current_node = "start"
-
-        # --- СОСТОЯНИЕ ИГРЫ ---
         self.game_over = False
-
-        # --- ХАРАКТЕРИСТИКИ ПЕРСОНАЖА ---
-        self.humanity = 50
-
-        # --- ВРЕМЯ ---
         self.time_of_day = "night"
         self.days_left = 14
-
-        # --- СОСТОЯНИЕ ОБЪЕКТОВ ---
         self.door_states = {}
-
-        # Камера (левый верхний угол видимой области карты в пикселях).
-        # Заполняется движком каждый кадр.
         self.camera_x = 0
         self.camera_y = 0
-
     # -------------------------------------------------------------------------
     # РАБОТА С ДВЕРЯМИ
     # -------------------------------------------------------------------------

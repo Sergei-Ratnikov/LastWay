@@ -55,10 +55,9 @@ class AddHumanityEffect(BaseEffect):
 
     def execute(self, engine, params):
         delta = int(params.get("value", 0))
-        gs = engine.game_state
-        gs.humanity = max(0, min(100, gs.humanity + delta))
-        log.info(f"EFFECT: человечность {delta:+d} -> {gs.humanity}")
-
+        player = engine.game_state.player
+        player.humanity = max(0, min(100, player.humanity + delta))
+        
 
 class AddNPCMemoryEffect(BaseEffect):
     """

@@ -373,11 +373,11 @@ class Renderer:
         top = GAME_AREA_HEIGHT
         # Отступ внутри хотбара
         pad = 10
-
+        
         info = font.render(
-            f"Класс: {game_state.player.player_class}  |  "
+            f"Класс: {game_state.player.class_id}  |  "
             f"Дней: {game_state.days_left}  |  "
-            f"Человечность: {game_state.humanity}",
+            f"Человечность: {game_state.player.humanity}",
             True, WHITE
         )
         screen.blit(info, (pad, top + pad))
