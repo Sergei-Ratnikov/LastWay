@@ -1,5 +1,5 @@
 git add .
-git commit -m "Исправлен dialogue_creator"
+git commit -m "Исправлена коллизия sex-gender"
 git push --force origin master - если есть расхождениЯ, но я уверен, что у меня последняя версия
 git clone https://
 

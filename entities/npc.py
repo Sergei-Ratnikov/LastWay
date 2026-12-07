@@ -48,7 +48,7 @@ class NPC(Person):
             name=data.get("name", "Безымянный"),
             x=x, y=y,
             dialog_id=data.get("dialog_id", ""),
-            gender=data.get("gender", "male"),
+            sex=data.get("sex", "male"),
         )
         npc.movement = data.get("movement", "stationary")
         npc.patrol_points = data.get("patrol_points", [])
@@ -89,7 +89,7 @@ class NPC(Person):
             x=data.get("x", 0),
             y=data.get("y", 0),
             dialog_id=data.get("dialog_id", ""),
-            gender=data.get("gender", "male"),
+            sex=data.get("sex", "male"),
         )
         npc.facing = data.get("facing", "south")
         npc.health = data.get("health", 100)
