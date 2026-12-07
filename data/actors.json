@@ -1,7 +1,7 @@
 {
   "ani_001_cat": {
     "behavior_type": "emergent_needs",
-    "gender": "female",
+    "sex": "female",
     "name": "Кошка",
     "points_of_interest": {
       "food": [
@@ -21,14 +21,14 @@
   },
   "id_act_npc_001_guard": {
     "dialog_id": "test",
-    "gender": "male",
+    "sex": "male",
     "move_delay_ms": 500,
     "movement": "stationary",
     "name": "Гомес"
   },
   "id_act_npc_002_guard": {
     "dialog_id": "",
-    "gender": "male",
+    "sex": "male",
     "move_delay_ms": 500,
     "movement": "stationary",
     "name": "Хуан"
@@ -36,14 +36,14 @@
   "id_act_npc_003_guard": {
     "dialog_id": "",
     "follow_target": "id_act_npc_001_guard",
-    "gender": "male",
+    "sex": "male",
     "move_delay_ms": 500,
     "movement": "follow",
     "name": "Карлос"
   },
   "id_act_npc_004_monk": {
     "dialog_id": "002_001",
-    "gender": "male",
+    "sex": "male",
     "inventory": [
       "id_inv_clo_001_robe",
       "id_inv_con_001_potion"

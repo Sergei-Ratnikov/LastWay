@@ -14,7 +14,7 @@ class Actor:
     Содержит общие поля: ID, имя, пол, позиция, здоровье, направление.
     """
     
-    def __init__(self, actor_id: str, name: str, gender: str, x: int = 0, y: int = 0):
+    def __init__(self, actor_id: str, name: str, sex: str, x: int = 0, y: int = 0):
         """
         Создаёт базовое существо.
         Аргументы:
@@ -28,7 +28,7 @@ class Actor:
         """
         self.id = actor_id
         self.name = name
-        self.gender = gender
+        self.sex = sex
         self.x = x
         self.y = y
         
@@ -122,7 +122,7 @@ class Actor:
             "x": self.x,
             "y": self.y,
             "facing": self.facing,
-            "gender": self.gender,
+            "sex": self.sex,
             "health": self.health,
             "max_health": self.max_health,
         }
@@ -135,7 +135,7 @@ class Actor:
         actor = cls(
             actor_id=data.get("id", "unknown"),
             name=data.get("name", "Безымянный"),
-            gender=data.get("gender", "any"),
+            sex=data.get("sex", "any"),
             x=data.get("x", 0),
             y=data.get("y", 0),
         )

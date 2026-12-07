@@ -13,11 +13,11 @@ class Player(Person):
 
     def __init__(self, class_id: str = "hidalgo",
                  x: int = 0, y: int = 0,
-                 name: str = "Герой", gender: str = "male"):
+                 name: str = "Герой", sex: str = "male"):
         super().__init__(
             actor_id="player",
             name=name,
-            gender=gender,         # будет перезаписан на cls["sex"]
+            sex=sex,
             x=x, y=y,
             class_id=class_id,
         )
@@ -33,7 +33,7 @@ class Player(Person):
             x=data.get("x", 0),
             y=data.get("y", 0),
             name=data.get("name", "Герой"),
-            gender=data.get("gender", "male"),
+            sex=data.get("sex", "male"),
         )
         # Общие поля Person (статы, инвентарь) — вручную, т.к.
         # Person.from_dict вернул бы Person, а не Player.

@@ -8,7 +8,7 @@
   - константы класса (strength, agility, max_health) — если class_id задан;
   - изменяемые характеристики (health, knowledge, humanity, status,
     attack, defense, persuasion);
-  - пол (gender) — жёстко из класса, если class_id задан.
+  - пол (sex) — жёстко из класса, если class_id задан.
 
 '''
 
@@ -36,13 +36,11 @@ class Person(Actor):
     DEFAULT_DEFENSE = 0
     DEFAULT_PERSUASION = 0
 
-    def __init__(self, actor_id: str, name: str, gender: str,
+    def __init__(self, actor_id: str, name: str, sex: str,
                  x: int = 0, y: int = 0, class_id: str | None = None):
-        super().__init__(actor_id=actor_id, name=name, gender=gender, x=x, y=y)
+        super().__init__(actor_id=actor_id, name=name, sex=sex, x=x, y=y)
         self.inventory = Inventory()
         self.faction: str = "neutral"
-
-        # --- Класс и статы ---
         self.class_id = class_id
 
         if class_id:
@@ -50,11 +48,11 @@ class Person(Actor):
             cls = ClassData().get(class_id)
             if not cls:
                 from logger import log
-                log.error(f"PERSON: класс '{class_id}' не найден в classes.json, "
-                          f"использую дефолтные статы")
+                log.error(f"PERSON: класс '{class_id}' не найден, дефолтные статы")
                 cls = {}
             # Пол жёстко из класса.
-            self.gender = cls.get("sex", gender)
+            self.sex = cls.get("sex", sex)
+
             # Константы.
             self.strength = int(cls.get("strength", self.DEFAULT_STRENGTH))
             self.agility = int(cls.get("agility", self.DEFAULT_AGILITY))
@@ -109,7 +107,7 @@ class Person(Actor):
         person = cls(
             actor_id=data.get("id", "unknown"),
             name=data.get("name", "Безымянный"),
-            gender=data.get("gender", "any"),
+            sex=data.get("sex", "any"),
             x=data.get("x", 0),
             y=data.get("y", 0),
             class_id=data.get("class_id"),  # может быть None

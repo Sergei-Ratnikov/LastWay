@@ -14,13 +14,13 @@ class NPC(Person):
     """NPC: стражник, крестьянин, торговец."""
 
     def __init__(self, npc_id: str, name: str, x: int, y: int,
-                 dialog_id: str, gender: str = "male",
+                 dialog_id: str, sex: str = "male",
                  movement: str = "stationary", patrol_points: list = None,
                  move_delay_ms: int = 500):
         super().__init__(
             actor_id=npc_id,
             name=name,
-            gender=gender,
+            sex=sex,
             x=x,
             y=y,
         )

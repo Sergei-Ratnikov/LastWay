@@ -32,7 +32,7 @@ ACTOR_TYPES = {
     "animal": "ani",
 }
 
-VALID_GENDERS = ["male", "female"]
+VALID_SEXES = ["male", "female"]
 VALID_MOVEMENTS = ["stationary", "patrol", "follow"]
 VALID_SPECIES = ["cat", "dog", "rat"]
 VALID_BEHAVIORS = ["emergent_needs", "wander"]
@@ -335,9 +335,9 @@ class ActorCreatorApp:
         ttk.Label(parent, text="Пол *:",
                   font=("Arial", 10, "bold")).grid(
             row=row, column=0, sticky="w", padx=5, pady=5)
-        self.base_fields["gender"] = tk.StringVar(value="male")
-        ttk.Combobox(parent, textvariable=self.base_fields["gender"],
-                     values=VALID_GENDERS, state="readonly", width=37).grid(
+        self.base_fields["sex"] = tk.StringVar(value="male")
+        ttk.Combobox(parent, textvariable=self.base_fields["sex"],
+                     values=VALID_SEXES, state="readonly", width=37).grid(
             row=row, column=1, sticky="ew", padx=5, pady=5)
         row += 1
         
@@ -674,7 +674,7 @@ class ActorCreatorApp:
         
         if hasattr(self, 'base_fields'):
             self.base_fields["name"].set("")
-            self.base_fields["gender"].set("male")
+            self.base_fields["sex"].set("male")
         
         for field_name, (widget, var, field_type) in list(self.field_widgets.items()):
             if field_type == "textarea":
@@ -730,7 +730,7 @@ class ActorCreatorApp:
         
         # Базовые поля
         self.base_fields["name"].set(data.get("name", ""))
-        self.base_fields["gender"].set(data.get("gender", "male"))
+        self.base_fields["sex"].set(data.get("sex", "male"))
         
         # Перестраиваем динамические поля под тип (создаёт базовые поля)
         self._rebuild_dynamic_fields()
@@ -859,7 +859,7 @@ class ActorCreatorApp:
         # Собираем данные
         data = {
             "name": name,
-            "gender": self.base_fields["gender"].get(),
+            "sex": self.base_fields["sex"].get(),
         }
         
         for field_name, (widget, var, field_type) in self.field_widgets.items():
